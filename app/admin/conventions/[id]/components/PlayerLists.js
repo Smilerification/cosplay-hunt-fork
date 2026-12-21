@@ -1,20 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Modal, TargetInfoContent } from "@/app/c/[conventionId]/player/[playerUid]/hunterProfile";
 import { approvalStatusLabels } from "@/lib/constants";
-
-function formatDate(dateString) {
-  if (!dateString) return "";
-  const d = new Date(dateString);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const hours = String(d.getHours()).padStart(2, "0");
-  const minutes = String(d.getMinutes()).padStart(2, "0");
-
-  return `${year}-${month}-${day} ${hours}:${minutes}`;
-}
+import { formatDateTime } from "@/lib/formatDateTime";
+import { Modal } from "@/lib/modals/Modal";
+import { TargetInfoContent } from "@/app/c/[conventionId]/player/[playerUid]/components/modals/TargetInfoModal";
 
 // Helper to construct full target object with computed photo URL
 function normalizeTarget(item) {
@@ -36,17 +26,17 @@ export function SubmissionList({ submissions }) {
     return <p className="text-sm text-parchment/50">No cosplay entries logged yet.</p>;
   }
 
- const getStatusBadgeClass = (status) => {
-  switch (status) {
-    case "APPROVED":
-      return "bg-sage/20 text-sage border-sage/40";
-    case "REJECTED":
-      return "bg-flare/20 text-flare border-flare/40";
-    case "PENDING":
-    default:
-      return "bg-amber-500/15 text-amber-300 border-amber-500/30";
-  }
-};
+  const getStatusBadgeClass = (status) => {
+    switch (status) {
+      case "APPROVED":
+        return "bg-sage/20 text-sage border-sage/40";
+      case "REJECTED":
+        return "bg-flare/20 text-flare border-flare/40";
+      case "PENDING":
+      default:
+        return "bg-amber-500/15 text-amber-300 border-amber-500/30";
+    }
+  };
 
   return (
     <>
@@ -72,7 +62,7 @@ export function SubmissionList({ submissions }) {
               </span>
             </span>
             <span className="font-mono text-[10px] text-parchment/30">
-              Created at {formatDate(s.created_at)}
+              Created at {formatDateTime(s.created_at)}
             </span>
           </li>
         ))}
@@ -80,13 +70,11 @@ export function SubmissionList({ submissions }) {
 
       {/* Target Info Modal */}
       {selectedTarget && (
-        <Modal labelledBy="target-info-title" onClose={() => setSelectedTarget(null)}>
-          <TargetInfoContent
-            target={selectedTarget}
-            onClose={() => setSelectedTarget(null)}
-            isAdmin={true}
-          />
-        </Modal>
+        <TargetInfoContent
+          target={selectedTarget}
+          onClose={() => setSelectedTarget(null)}
+          isAdmin={true}
+        />
       )}
     </>
   );
@@ -115,7 +103,7 @@ export function ApprovalList({ submissions }) {
               </span>{" "}
             </span>
             <span className="font-mono text-[10px] text-parchment/30">
-              Created at {formatDate(s.created_at)}
+              Created at {formatDateTime(s.created_at)}
             </span>
           </li>
         ))}
@@ -123,14 +111,12 @@ export function ApprovalList({ submissions }) {
 
       {/* Target Info Modal */}
       {selectedTarget && (
-        <Modal labelledBy="target-info-title" onClose={() => setSelectedTarget(null)}>
-          <TargetInfoContent
-            target={selectedTarget}
-            onClose={() => setSelectedTarget(null)}
-            isAdmin={true}
-            closeOnAction={true}
-          />
-        </Modal>
+        <TargetInfoContent
+          target={selectedTarget}
+          onClose={() => setSelectedTarget(null)}
+          isAdmin={true}
+          closeOnAction={true}
+        />
       )}
     </>
   );

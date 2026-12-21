@@ -1,36 +1,53 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
-import { supabase } from "@/lib/supabaseClient";
 import { useAdminSession } from "@/lib/useAdminSession";
 import { usePolling } from "@/lib/usePolling";
-import { SubmissionList, ApprovalList } from "./PlayerLists";
-import LeaderBoard from "./LeaderBoard";
-import { getConventionPlayerLists } from "@/app/actions/convention";
+import { SubmissionList, ApprovalList } from "./components/PlayerLists";
+import LeaderBoard from "./components/LeaderBoard";
+import { ConventionInfo } from "./components/ConventionInfo";
+import { loadPlayerLists } from "@/app/actions/player";
+import { Modal } from "@/lib/modals/Modal";
+import { TargetInfoContent } from "@/app/c/[conventionId]/player/[playerUid]/components/modals/TargetInfoModal";
 
 export default function AdminDashboard({ convention }) {
-  const conventionId = convention.id;
+  const conventionId = convention?.id;
   const { session, loading } = useAdminSession();
-  const [storedConvention, setConvention] = useState(null);
   const [leaderBoard, setLeaderBoard] = useState([]);
   const [submissions, setSubmissions] = useState([]);
   const [approval, setApproval] = useState([]);
   const [tab, setTab] = useState("approval");
+  const [selectedTarget, setSelectedTarget] = useState(null);
 
   const loadAll = useCallback(async () => {
-    // Prevent fetching if session/conventionId aren't ready
+    if (!conventionId) {
+      return;
+    }
 
-    const [{ data: leaderboard }, { data: subs }, { data: apps }] = await getConventionPlayerLists(convention.id)
+    try {
+      const results = await loadPlayerLists(conventionId);
 
-    setConvention(convention ?? null);
-    setLeaderBoard(leaderboard ?? []);
-    setSubmissions(subs ?? []);
-    setApproval(apps ?? []);
-  }, [session]);
+      const [appsRes, subsRes, leaderboardRes] = results || [{}, {}, {}];
+
+      const apps = appsRes?.data ?? [];
+      const subs = subsRes?.data ?? [];
+      const leaderboard = leaderboardRes?.data ?? [];
+
+      setLeaderBoard(leaderboard);
+      setSubmissions(subs);
+      setApproval(apps);
+    } catch (err) {
+      console.error("❌ [AdminDashboard - loadAll] Unexpected error during fetch:", err);
+    }
+  }, [conventionId, session]);
+
+  // Log polling activity state changes
+  useEffect(() => {
+  }, [session, conventionId]);
 
   // Poll loadAll every 5000ms (5s) only when session exists, otherwise pass null to pause
-  usePolling(loadAll, session ? 5000 : null);
+  usePolling(loadAll, session && conventionId ? 5000 : null);
 
   if (loading || !session) {
     return <p className="text-parchment/50">Checking credentials…</p>;
@@ -44,12 +61,29 @@ export default function AdminDashboard({ convention }) {
     { id: "approval", label: `Approval (${approval.length})` },
     { id: "submissions", label: `Submissions (${submissions.length})` },
     { id: "leaderboard", label: `Leaderboard` },
+    { id: "convention", label: `Convention` },
   ];
+
+  const handleTabChange = (tabId) => {
+    setTab(tabId);
+  };
+
+  const handleSelectPlayer = (player) => {
+    setSelectedTarget(player);
+  };
+
+  const handleCloseModal = () => {
+    setSelectedTarget(null);
+  };
+
+  const handleUpdateTarget = (updatedPlayer) => {
+    setSelectedTarget(updatedPlayer);
+  };
 
   return (
     <div>
       {/* Back Button Wrapper */}
-      <div className="mb-8">
+      <div className="mt-4 mb-8">
         <Link href="/admin">
           <button type="button" className="btn-primary">
             ← Back to dashboard
@@ -60,32 +94,53 @@ export default function AdminDashboard({ convention }) {
       <p className="eyebrow mb-3">Admin · Convention</p>
       <h1 className="mb-8 text-4xl font-bold">{convention.name}</h1>
 
-      <div className="mb-6 flex gap-2 border-b border-parchment/10 pb-4">
+      <div className="mb-6 flex items-center border-b border-parchment/10 pb-4">
         {tabs.map((t, i) => (
-          <button
-            key={`${t.id}-${i}`}
-            onClick={() => setTab(t.id)}
-            className={`font-mono text-xs uppercase tracking-wide ${tab === t.id ? "text-flare" : "text-parchment/50 hover:text-parchment"
-              }`}
-          >
-            {t.label}
-          </button>
+          <div key={t.id} className="flex items-center">
+            {i > 0 && (
+              <span className="mx-4 text-parchment/20 select-none" aria-hidden="true">
+                |
+              </span>
+            )}
+            <button
+              onClick={() => handleTabChange(t.id)}
+              className={`font-mono text-xs uppercase tracking-wide ${tab === t.id ? "text-flare" : "text-parchment/50 hover:text-parchment"
+                }`}
+            >
+              {t.label}
+            </button>
+          </div>
         ))}
       </div>
 
       {tab === "approval" && <ApprovalList submissions={approval} />}
       {tab === "submissions" && <SubmissionList submissions={submissions} />}
-      {tab === "leaderboard" && <LeaderBoard leaderBoard={leaderBoard} />}
+      {tab === "leaderboard" && (
+        <LeaderBoard
+          leaderBoard={leaderBoard}
+          onSelectPlayer={handleSelectPlayer}
+        />
+      )}
+      {tab === "convention" && <ConventionInfo convention={convention} />}
 
       {/* Display view */}
-      <div className="mb-4">
-        <Link href={`/admin/conventions/${convention.id}/display`}>
+      <div className="mt-10 mb-4 border-t border-parchment/10 pt-4">
+        <Link href={`/admin/conventions/${conventionId}/display`}>
           <button type="button" className="btn-primary">
             Switch to Display view
           </button>
         </Link>
       </div>
+
+      {/* Target Info Modal for Admin */}
+      {selectedTarget && (
+        <TargetInfoContent
+          target={selectedTarget}
+          onClose={handleCloseModal}
+          isAdmin={true}
+          onUpdateTarget={handleUpdateTarget}
+        />
+      )}
     </div>
   );
-
 }

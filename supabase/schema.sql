@@ -16,7 +16,8 @@ create table if not exists conventions (
   created_at timestamptz not null default now(),
   times text,
   venue text,
-  address text
+  address text,
+  stand_location text
 );
 
 create table if not exists players (
@@ -36,7 +37,9 @@ create table if not exists players (
   targets text,
   approved int not null,
   created_at timestamptz not null default now(),
-  last_refresh timestamptz default null
+  last_refresh timestamptz default null,
+  recovery_code text,
+  reject_reason text default null
 );
 
 create table if not exists captures (
@@ -68,6 +71,7 @@ drop policy if exists "characters are publicly readable" on players;
 drop policy if exists "anyone can submit a character" on players;
 drop policy if exists "anyone can update characters" on players;
 drop policy if exists "admins delete characters" on players;
+drop policy if exists "admins manage characters" on players;
 
 -- conventions: admin-only writes
 create policy "conventions are publicly readable"
@@ -84,17 +88,20 @@ create policy "characters are publicly readable"
 -- but column grants below stop anon from ever writing "approved"
 create policy "anyone can submit a character"
   on players for insert to anon with check (
-  approved = 0
-);
+    approved = 0
+  );
+
 -- players: anyone (including anon) can update a row —
+-- column grants below prevent anon from modifying "approved"
 create policy "anyone can update characters"
   on players for update to anon with check (
-  approved = 0
-);
+    approved = 0
+  );
 
 create policy "admins manage characters"
-  on players for all using (auth.role() = 'authenticated');
-  
+  on players for all using (auth.role() = 'authenticated')
+  with check (auth.role() = 'authenticated');
+
 -- ── Column-level privileges ───────────────────────────────────────
 -- RLS controls *which rows*, this controls *which columns*.
 -- Postgres checks column grants before RLS policies are evaluated,
@@ -112,24 +119,30 @@ grant update (approved) on players to authenticated;
 
 -- Approved field should always be 0 for new players
 alter table players
-alter column approved set default 0;
+  alter column approved set default 0;
 
--- ── Storage (character images) ──────────────────────────────────────
--- Create a public bucket for character photos. Run this section, or
--- create the "character-images" bucket by hand in Storage > New Bucket
--- with "Public bucket" turned on.
+-- ── Storage (hunter photos) ─────────────────────────────────────────
+-- Public bucket for hunter photos with bucket-level MIME and size limits
+-- as a backstop alongside client-side conversion and Server Action checks.
 
-insert into storage.buckets (id, name, public)
-values ('hunter-photos', 'hunter-photos', true)
-on conflict (id) do nothing;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'hunter-photos',
+  'hunter-photos',
+  true,
+  5242880, -- 5 MB (5 * 1024 * 1024)
+  array['image/webp']
+)
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "hunter images are publicly readable" on storage.objects;
 
 create policy "hunter images are publicly readable"
   on storage.objects for select
   using (bucket_id = 'hunter-photos');
-
--- create policy "admins upload character images"
---   on storage.objects for insert with check (true)
---   using (bucket_id = 'character-images');
 
 -- ── How to create your first Admin ──────────────────────────────────
 -- In the Supabase dashboard: Authentication > Users > Add user.
@@ -137,10 +150,3 @@ create policy "hunter images are publicly readable"
 -- gets full Admin rights (see the policies above). Keep this list to
 -- people you trust — there's no separate "admin" flag, being a
 -- registered user *is* being an Admin.
-
-
--- WARNING: This schema is for context only and is not meant to be run.
--- Table order and constraints may not be valid for execution.
-
--- WARNING: This schema is for context only and is not meant to be run.
--- Table order and constraints may not be valid for execution.

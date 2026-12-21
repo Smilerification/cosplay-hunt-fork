@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { supabase } from "@/lib/supabaseServer";
 import { targetListFromString } from "@/lib/targetList";
 import { getTargetInformation, getTargetProfiles } from "@/app/actions/target";
+import { readHunterSession } from "@/lib/hunterSession";
 import HunterPage from "./hunterProfile";
 import HunterProfileClosed from "./hunterProfileClosed";
 
@@ -16,13 +17,13 @@ export default async function Page({ params }) {
   // Get the cookie assigned to the device, this should hold the unique hunter ID, and is 
   // used to validate if the player requesting is the owner of the profile in the URL
   const cookieStore = await cookies();
-  const cookieUid = cookieStore.get("hunter_app_uid")?.value;
+  const session = readHunterSession(cookieStore);
 
   // The URL does not match the player's own cookie.
-  if (cookieUid !== playerUid) {
+  if (!session || session.uid !== playerUid || session.cid !== conventionId) {
     notFound();
   }
-  
+
   // After validating that user indeed is the owner of that profile, check if it exists
   const { data: hunter, error } = await supabase
     .from("players")
@@ -49,18 +50,18 @@ export default async function Page({ params }) {
   // The convention in URL valid, but is over already
   if (new Date(convention.end_date) < new Date()) {
     return <HunterProfileClosed
-        hunter={hunter}
-      />
+      hunter={hunter}
+    />
   }
 
-let targetProfiles = [];
+  let targetProfiles = [];
   if (hunter?.targets) {
     targetProfiles = await getTargetProfiles(convention.id, hunter.app_uid);
   }
 
   return <HunterPage
-      hunter={hunter}
-      convention={convention}
-      targets={targetProfiles}
-    />
+    hunter={hunter}
+    convention={convention}
+    targets={targetProfiles}
+  />
 }

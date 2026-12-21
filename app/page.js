@@ -1,34 +1,23 @@
 import { cookies } from "next/headers";
-import { supabase } from "@/lib/supabaseServer";
 import CosplayHunt from "./CosplayHunt";
-import { getCurrentConvention } from "@/lib/common_queries";
+import { getCurrentConvention } from "./actions/convention";
+import { loadPlayerFromUid } from "./actions/player";
+import { readHunterSession } from "@/lib/hunterSession";
 
 export default async function Page() {
   let conventionData = await getCurrentConvention();
-  let hunterData;
+  let hunterData = null;
 
   if (conventionData) {
     const cookieStore = await cookies();
+    const session = readHunterSession(cookieStore);
 
-    const hunterId =
-      cookieStore.get("hunter_app_uid")?.value ?? null;
-    
-    if (hunterId) {
-      const { data: foundHunterData, error } = await supabase
-        .from("players")
-        .select("*")
-        .eq("convention_id", conventionData.id)
-        .eq("app_uid", hunterId)
-        .single();
-      hunterData = foundHunterData;
+    if (session && session.cid === String(conventionData.id)) {
+      hunterData = await loadPlayerFromUid(session.uid);
     }
 
-    return (
-      <CosplayHunt convention={conventionData} hunter={hunterData}/>
-    );
+    return <CosplayHunt convention={conventionData} hunter={hunterData} />;
   } else {
-    return <div>No Convention found</div>
+    return <div>No Convention found</div>;
   }
-
-
 }

@@ -1,51 +1,44 @@
-// /app/api/cosplay/[id]/photo/route.js
-
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabaseServer";
+import { loadPlayerFromUid } from "@/app/actions/player";
+import { readHunterSession } from "@/lib/hunterSession";
 
 export async function GET(request, { params }) {
+  // 1. Properly await and extract conventionId and playerUid matching folder structure
   const { conventionId, playerUid } = await params;
 
   const cookieStore = await cookies();
-  const appUid = cookieStore.get("hunter_app_uid")?.value;
+  const session = readHunterSession(cookieStore);
 
-  if (!appUid) {
-    return new NextResponse("Unauthorized", {
-      status: 401,
-    });
+  if (!session || session.cid !== conventionId) {
+    return new NextResponse("Unauthorized", { status: 401 });
   }
 
-  // TODO:
-  // Look up player and determine whether this
-  // player is allowed to see cosplay `id`.
+  try {
+    // 2. Fetch player photo path from Supabase
+    const hunter = await loadPlayerFromUid(playerUid);
 
-  const { data: hunter, error } = await supabase
-    .from("players")
-    .select("image_url")
-    .eq("convention_id", conventionId)
-    .eq("app_uid", playerUid)
-    .single();
+    if (!hunter?.image_url) {
+      return new NextResponse("Not found", {
+        status: 404,
+        headers: { "Cache-Control": "no-store, max-age=0" },
+      });
+    }
 
-  if (error || !hunter?.image_url) {
-    return new NextResponse("Not found", {
-      status: 404,
-    });
-  }
-
-  const { data, error: signedUrlError } =
-    await supabase.storage
+    // 3. Generate signed URL for private bucket
+    const { data, error: signedUrlError } = await supabase.storage
       .from("hunter-photos")
-      .createSignedUrl(
-        hunter.image_url,
-        60 * 10
-      );
+      .createSignedUrl(hunter.image_url, 60 * 10);
 
-  if (signedUrlError) {
-    return new NextResponse("Could not resolve image", {
-      status: 500,
-    });
+    if (signedUrlError || !data?.signedUrl) {
+      console.error("❌ [Photo Route] Failed to create signed URL:", signedUrlError);
+      return new NextResponse("Could not resolve image", { status: 500 });
+    }
+
+    return NextResponse.redirect(data.signedUrl);
+  } catch (err) {
+    console.error("❌ [Photo Route] Unexpected error:", err);
+    return new NextResponse("Internal Server Error", { status: 500 });
   }
-
-  return NextResponse.redirect(data.signedUrl);
 }
