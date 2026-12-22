@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { useAdminSession } from "@/lib/useAdminSession";
 import { approvalStatuses, REFRESH_PERIOD } from "@/lib/constants";
 import { usePolling } from "@/lib/usePolling";
 import { loadCaptures } from "@/app/actions/target";
 import { loadPlayers, loadPlayerFromUid } from "@/app/actions/player";
+import { formatCountdownHHMMSS } from "@/lib/formatDateTime";
 import LeaderBoard from "../components/LeaderBoard";
 
 import HowToPlaySection from "./components/HowToPlaySection";
@@ -20,6 +21,22 @@ export default function ConventionDisplayPage({ convention }) {
     const [latestCaptures, setCaptures] = useState([]);
     const [currentTargets, setTargets] = useState([]);
     const [currentHunters, setHunters] = useState([]);
+
+    // Real-time Countdown State
+    const [countdown, setCountdown] = useState("00:00:00");
+
+    useEffect(() => {
+        if (!convention?.end_date) return;
+
+        const updateCountdown = () => {
+            setCountdown(formatCountdownHHMMSS(convention.end_date));
+        };
+
+        updateCountdown();
+        const interval = setInterval(updateCountdown, 1000);
+
+        return () => clearInterval(interval);
+    }, [convention?.end_date]);
 
     const loadAll = useCallback(async () => {
         if (!session || !conventionId) return;
@@ -87,21 +104,23 @@ export default function ConventionDisplayPage({ convention }) {
     }
 
     return (
-        <div className="flex h-screen w-screen flex-col overflow-hidden p-[4vh_4vw]">
+        <div className="relative flex h-screen w-screen flex-col overflow-hidden p-[4vh_4vw_2vh_4vw]">
             <p className="eyebrow mb-2 shrink-0 text-center text-6xl font-black">
                 Cosplay Hunt
             </p>
 
             <div className="grid flex-1 min-h-0 grid-cols-2 gap-0">
                 {/* Left Column */}
-                <section className="flex h-full flex-col items-center border-r border-gray-700 pr-10 text-center">
-                    <p className="eyebrow mb-2 shrink-0 text-3xl font-bold">Leaderboard</p>
+                <section className="flex h-full min-h-0 w-full flex-col border-r border-gray-700 pr-10 text-center">
+                    <p className="eyebrow mb-2 shrink-0 text-[clamp(1.75rem,2.4vw,2.75rem)] font-bold tracking-wide pb-4">
+                        Leaderboard
+                    </p>
 
-                    <div className="w-full shrink-0 text-lg">
+                    <div className="flex min-h-0 w-full flex-1 flex-col">
                         <LeaderBoard
                             leaderBoard={leaderBoard}
                             displayAmount={10}
-                            textSize="text-lg"
+                            textSize="text-[clamp(1.15rem,1.65vw,2.1rem)] leading-tight"
                             isDisplay={true}
                         />
                     </div>
@@ -116,15 +135,27 @@ export default function ConventionDisplayPage({ convention }) {
                     latestCaptures={latestCaptures}
                     conventionId={conventionId}
                 />
-
-                {/* Return Link */}
-                <Link
-                    href={`/admin/conventions/${conventionId}`}
-                    className="absolute bottom-6 left-6 font-mono text-sm text-parchment/50 transition-colors hover:text-parchment"
-                >
-                    ← Return
-                </Link>
             </div>
+
+            {/* Display-Sized Countdown Footer */}
+            <div className="mt-2 shrink-0 border-t-2 border-gray-700 bg-black/40 py-3 text-center">
+                <div className="flex flex-col items-center justify-center gap-0">
+                    <span className="text-sm font-bold uppercase tracking-[0.25em] text-amber-500/80 font-mono">
+                        TIME REMAINING
+                    </span>
+                    <span className="font-mono text-[6.6rem] font-black leading-none tracking-wider text-white tabular-nums drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]">
+                        {countdown}
+                    </span>
+                </div>
+            </div>
+
+            {/* Return Link */}
+            <Link
+                href={`/admin/conventions/${conventionId}`}
+                className="fixed bottom-4 left-6 z-10 font-mono text-sm text-parchment/50 transition-colors hover:text-parchment"
+            >
+                ← Return
+            </Link>
         </div>
     );
 }
