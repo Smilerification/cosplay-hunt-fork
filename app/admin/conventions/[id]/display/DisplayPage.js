@@ -111,14 +111,16 @@ export default function ConventionDisplayPage({ convention }) {
 
             <div className="grid flex-1 min-h-0 grid-cols-2 gap-0">
                 {/* Left Column */}
-                <section className="flex h-full flex-col items-center border-r border-gray-700 pr-10 text-center">
-                    <p className="eyebrow mb-2 shrink-0 text-3xl font-bold">Leaderboard</p>
+                <section className="flex h-full min-h-0 w-full flex-col border-r border-gray-700 pr-10 text-center">
+                    <p className="eyebrow mb-2 shrink-0 text-[clamp(1.75rem,2.4vw,2.75rem)] font-bold tracking-wide pb-4">
+                        Leaderboard
+                    </p>
 
-                    <div className="w-full shrink-0 text-lg">
+                    <div className="flex min-h-0 w-full flex-1 flex-col">
                         <LeaderBoard
                             leaderBoard={leaderBoard}
                             displayAmount={10}
-                            textSize="text-lg"
+                            textSize="text-[clamp(1.15rem,1.65vw,2.1rem)] leading-tight"
                             isDisplay={true}
                         />
                     </div>
