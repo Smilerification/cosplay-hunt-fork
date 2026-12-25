@@ -243,6 +243,12 @@ export async function checkPlayerCode(conventionId, targetId, code) {
     .eq("app_uid", targetId)
     .eq("code", code);
 
+  // Don't report a failed check as a wrong code
+  if (error) {
+    console.error("Failed to check player code:", error);
+    throw new Error("Failed to check player code");
+  }
+
   const isValid = matches?.length > 0;
 
   return isValid;
