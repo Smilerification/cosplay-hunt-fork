@@ -19,9 +19,9 @@ export default function LeaderBoard({
 
   return (
     <ul
-      className={`card-shell bg-parchment/5 p-3 ${isDisplay
-          ? "w-full space-y-1.5 overflow-visible"
-          : "max-h-96 space-y-2.5 overflow-y-auto"
+      className={`card-shell bg-parchment/5 p-4 ${isDisplay
+        ? "flex h-full min-h-0 w-full flex-col justify-between gap-1 overflow-hidden"
+        : "max-h-96 space-y-2.5 overflow-y-auto"
         }`}
     >
       {rows.map((entry, index) => {
@@ -32,29 +32,29 @@ export default function LeaderBoard({
           <li
             key={entry?.id ?? `placeholder-${rank}`}
             onClick={() => isClickable && onSelectPlayer(entry)}
-            className={`flex items-baseline gap-2 ${textSize} transition-colors ${isClickable
-                ? "cursor-pointer hover:bg-parchment/10 rounded-lg p-1.5 -mx-1.5"
-                : ""
+            className={`flex min-w-0 items-baseline gap-3 ${textSize} transition-colors ${isClickable
+              ? "cursor-pointer hover:bg-parchment/10 rounded-lg p-1.5 -mx-1.5"
+              : ""
               }`}
           >
             {/* Rank & Name as Character */}
-            <span className="shrink-0 font-mono">
+            <span className="min-w-0 truncate font-mono">
               <span className="font-bold text-flare">{rank}.</span>{" "}
               {entry ? (
                 <>
-                  <strong>{entry.name}</strong>{" "}
+                  <strong className="font-extrabold">{entry.name}</strong>{" "}
                   {!entry.invisible && (
-                    <span className="text-parchment/60">as {entry.character}</span>
+                    <span className="text-parchment/65">as {entry.character}</span>
                   )}
                 </>
               ) : null}
             </span>
 
             {/* Dotted Leader Line */}
-            <span className="mb-1 flex-1 border-b border-dotted border-parchment/30" />
+            <span className="mb-1 min-w-4 flex-1 border-b-2 border-dotted border-parchment/30" />
 
             {/* Score */}
-            <span className="shrink-0 font-mono font-extrabold text-flare">
+            <span className="shrink-0 font-mono font-extrabold text-flare tabular-nums">
               {entry ? entry.score : 0}
             </span>
           </li>
