@@ -10,6 +10,8 @@ import { detectPhotoFormat } from "@/lib/photoFormat";
 import { UserFacingError, toActionFailure } from "@/lib/userFacingError";
 import { getTrimmedString, isNonEmptyFile } from "@/lib/formFields";
 import { logDbError } from "@/lib/logDbError";
+import { requireAdmin } from "@/lib/requireAdmin";
+import { deletePhotoFromStorage, loadPlayerFromUid } from "@/lib/playerData";
 
 function parseBooleanField(value) {
     return value === "true" || value === "on" || value === true;
@@ -110,7 +112,7 @@ async function savePlayer(conventionId, formData) {
     return await landPlayer(conventionId, appUid);
 }
 
-export async function createPlayerPhoto(playerUid, photo) {
+async function createPlayerPhoto(playerUid, photo) {
     try {
         if (!playerUid || typeof playerUid !== "string") {
             throw new Error("Player UID is required.");
@@ -161,7 +163,7 @@ export async function createPlayerPhoto(playerUid, photo) {
 }
 
 // Update player data
-export async function updatePlayerPhoto(playerUid, photo) {
+async function updatePlayerPhoto(playerUid, photo) {
     try {
         if (!playerUid) {
             throw new Error("Player UID is required.");
@@ -241,6 +243,7 @@ export async function updatePlayer(playerUid, formData) {
         const updates = {
             ...playerFields,
             approved: approvalStatuses.PENDING,
+            reject_reason: null,
         };
 
         if (hasNewPhoto) {
@@ -269,6 +272,8 @@ export async function updatePlayer(playerUid, formData) {
 }
 
 export async function updatePlayerApproval(playerUid, status) {
+    await requireAdmin();
+
     const updates = { approved: status };
 
     if (
@@ -285,6 +290,8 @@ export async function updatePlayerApproval(playerUid, status) {
 }
 
 export async function updatePlayerRejection(playerUid, message) {
+    await requireAdmin();
+
     const { data, error } = await supabase
         .from("players")
         .update({ reject_reason: message })
@@ -310,34 +317,6 @@ export async function updatePlayerVisibility(playerUid, status) {
 }
 
 // Remove player data
-export async function removePlayerPhotoFromPath(imagePath) {
-    try {
-        if (!imagePath) {
-            return { data: null, storageError: null };
-        }
-
-        const storageError = await deletePhotoFromStorage(imagePath);
-        const { data, error: updateError } = await supabase
-            .from("players")
-            .update({ image_url: null })
-            .eq("image_url", imagePath)
-            .select();
-
-        if (updateError) {
-            logDbError("[removePlayerPhotoFromPath] DB update failed", updateError);
-            throw new Error(updateError.message);
-        }
-
-        return { data, storageError };
-    } catch (err) {
-        console.error(
-            `❌ [removePlayerPhotoFromPath] Unhandled error:`,
-            err
-        );
-        throw err;
-    }
-}
-
 export async function removePlayerPhotoFromUid(playerUid) {
     try {
         // 1. Load player record
@@ -364,59 +343,10 @@ export async function removePlayerPhotoFromUid(playerUid) {
     }
 }
 
-async function deletePhotoFromStorage(imagePath) {
-    try {
-        if (!imagePath) {
-            return null;
-        }
-
-        const { data, error } = await supabase.storage
-            .from("hunter-photos")
-            .remove([imagePath]);
-
-        if (error) {
-            console.error(`❌ [deletePhotoFromStorage] Failed to delete photo from storage:`, error.message);
-            return error;
-        }
-
-        return null;
-    } finally {
-    }
-}
-
-export async function removePlayers(conventionId) {
-    try {
-        // 1. loadPlayers returns an array directly
-        const players = await loadPlayers(conventionId);
-
-        if (Array.isArray(players) && players.length > 0) {
-            const photoPromises = players
-                .map((p) => p.image_url)
-                .filter(Boolean)
-                .map((photoPath) => removePlayerPhotoFromPath(photoPath));
-
-            await Promise.all(photoPromises);
-        }
-
-        // 2. Delete player rows from database
-        const { error: deleteError } = await supabase
-            .from("players")
-            .delete()
-            .eq("convention_id", conventionId);
-
-        if (deleteError) {
-            console.error("Failed to delete players:", deleteError.message);
-        }
-
-        return deleteError;
-    } catch (err) {
-        console.error("Error occurred in removePlayers:", err);
-        return err;
-    }
-}
-
 // Load player data
 export async function loadPlayers(conventionId) {
+    await requireAdmin();
+
     const { data: players, error } = await supabase
         .from("players")
         .select("*")
@@ -427,29 +357,6 @@ export async function loadPlayers(conventionId) {
     }
 
     return players;
-}
-
-export async function loadPlayerFromUid(playerUid) {
-    const isArray = Array.isArray(playerUid);
-
-    if (!playerUid || (isArray && playerUid.length === 0)) {
-        return isArray ? [] : null;
-    }
-
-    let query = supabase.from("players").select("*");
-
-    query = isArray
-        ? query.in("app_uid", playerUid)
-        : query.eq("app_uid", playerUid);
-
-    const { data: players, error } = await query;
-
-    if (error) {
-        logDbError("[loadPlayerFromUid] Supabase Query Error", error);
-        return isArray ? [] : null;
-    }
-
-    return isArray ? (players ?? []) : (players?.[0] ?? null);
 }
 
 // Load player UID from recovery code
@@ -468,21 +375,9 @@ export async function loadPlayerFromRecovery(recoveryCode) {
     return player.app_uid;
 }
 
-export async function loadPlayerFromPhoto(photoPath) {
-    const { data: player, error } = await supabase
-        .from("players")
-        .select("app_uid")
-        .eq("image_url", photoPath)
-        .single();
-
-    if (error) {
-        console.error("Supabase Query Error:", error);
-    }
-
-    return player.app_uid;
-}
-
 export async function loadPlayerLists(conventionId) {
+    await requireAdmin();
+
     return await Promise.all([
         supabase.from("players").select("*").eq("convention_id", conventionId).eq("approved", approvalStatuses.PENDING).order("created_at", { ascending: false }),
         supabase.from("players").select("*").eq("convention_id", conventionId).order("invisible", { ascending: true }).order("created_at", { ascending: false }),
