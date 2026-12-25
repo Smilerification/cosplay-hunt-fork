@@ -12,22 +12,26 @@ Stack: **Next.js (App Router)** + **Supabase** (Postgres, Auth, Storage) +
 
 1. Go to [supabase.com](https://supabase.com) and create a new project.
 2. In the SQL editor, paste and run the contents of `supabase/schema.sql`.
-   This creates the tables, locks them down with row-level security, and
-   sets up the public `character-images` storage bucket.
-3. Under **Project Settings → API**, copy your **Project URL** and
-   **anon public key**.
+   This creates the tables, sets up row-level security, and creates the
+   `hunter-photos` and `convention-logos` storage buckets.
+3. Under **Project Settings → API**, copy your **Project URL**,
+   **anon public key** and **service_role key**. The service_role key
+   bypasses all security rules, so never share or commit it.
 4. Under **Authentication → Users**, click **Add user** to create your
    first Admin login (email + password). Anyone with a login here is an
    Admin — there's no separate role flag, so only invite people you trust.
 
+`schema.sql` is only for new projects, so don't run it on an existing one.
+If you change something in the live database, change it in `schema.sql` too.
+
 ## 2. Configure the app
 
 ```bash
-cp .env.local.example .env.local
+cp .env.example .env.local
 ```
 
-Fill in `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` with
-the values from step 1.
+Fill in the values from step 1, and set `RECOVERY_SECRET` to a long random
+string. Players can't join without it.
 
 ## 3. Run it locally
 
@@ -42,7 +46,7 @@ Visit `http://localhost:3000` for the public site, and
 ## 4. Deploy
 
 Push this to a GitHub repo and import it into
-[Vercel](https://vercel.com/new). Add the same two environment variables
+[Vercel](https://vercel.com/new). Add the same environment variables
 in the Vercel project settings, then deploy. The free tier is plenty for
 convention-scale traffic.
 
@@ -61,7 +65,7 @@ lib/
   supabaseServer.js              Server Component Supabase client
   useAdminSession.js             Hook that gates admin pages behind login
 supabase/
-  schema.sql                     Tables, RLS policies, storage bucket
+  schema.sql                     Tables, RLS policies, storage buckets
 ```
 
 ## Notes on the current scope

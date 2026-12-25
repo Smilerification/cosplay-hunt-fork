@@ -280,61 +280,57 @@ async function incrementScore(conventionId, hunterId, value) {
 
 }
 
-/* Given a target and its code, award the player with score and remove the target from the list, returning the updated target list */
+// Postgres error code for a row that a unique index refuses
+const UNIQUE_VIOLATION = "23505";
+
+/* Log a capture, award its points and replace the target, returning the updated target list.
+   A repeated capture gives no points and sets alreadyCaptured. */
 export async function performCapture(conventionId, hunterId, targetId) {
-  let currentTargets = await getHunterTargetIds(conventionId, hunterId);
-
-  // Track original position before filtering
-  const originalIndex = currentTargets.indexOf(targetId);
-
-  currentTargets = currentTargets.filter((id) => id != targetId);
-
-  let currentScore = await getCurrentScore(conventionId, hunterId);
-
-  let ret = {
-    targets: [],
-    score: currentScore,
-    error: undefined
-  };
-
-  // 1. Log the capture in the table
+  // 1. Log the capture. The unique index on captures refuses duplicates, also from a second tab or device
   const insertError = await insertCapture(conventionId, hunterId, targetId);
-  if (insertError) {
-    console.error("Error inserting capture:", insertError);
-    ret.error = insertError;
-    return ret;
+  const alreadyCaptured = insertError?.code === UNIQUE_VIOLATION;
+
+  if (insertError && !alreadyCaptured) {
+    console.error("[performCapture] Could not insert capture:", insertError);
+    return { error: insertError };
   }
 
-  // 2. Automatically request a replacement target to fill the open slot back up to 5 (NR_TARGETS)
-  let replacementTargetId = undefined;
-  if (currentTargets.length < NR_TARGETS) {
-    const { newTarget, error: newTargetError } = await getNewTarget(conventionId, hunterId, currentTargets);
-    if (newTarget) {
-      replacementTargetId = newTarget;
-      currentTargets.push(newTarget);
-    }
+  // 2. Award the points first: a retry is refused as a duplicate, so they can't be added later
+  const score = alreadyCaptured
+    ? await getCurrentScore(conventionId, hunterId)
+    : await incrementScore(conventionId, hunterId, CAPTURE_REWARD);
+
+  // 3. Replace the target. Also for a duplicate, in case this step failed the first time
+  await replaceCapturedTarget(conventionId, hunterId, targetId);
+
+  return {
+    alreadyCaptured,
+    score,
+    targets: await getTargetProfiles(conventionId, hunterId),
+  };
+}
+
+/* Remove a captured target from the hunter's list and fill the open slot */
+async function replaceCapturedTarget(conventionId, hunterId, targetId) {
+  const currentTargets = await getHunterTargetIds(conventionId, hunterId);
+  if (!currentTargets.includes(targetId)) return;
+
+  const newTargets = currentTargets.filter((id) => id !== targetId);
+
+  if (newTargets.length < NR_TARGETS) {
+    const { newTarget } = await getNewTarget(conventionId, hunterId, newTargets);
+    if (newTarget) newTargets.push(newTarget);
   }
 
-  // 3. Update Supabase with the new array of target IDs (length 5)
-  const { error: updateError } = await supabase
+  const { error } = await supabase
     .from("players")
-    .update({ "targets": stringFromTargetList(currentTargets) })
+    .update({ "targets": stringFromTargetList(newTargets) })
     .eq("convention_id", conventionId)
     .eq("app_uid", hunterId);
 
-  if (updateError) {
-    console.error("Error updating player targets in DB:", updateError);
-    ret.error = updateError;
-    return ret;
+  if (error) {
+    console.error("[replaceCapturedTarget] Could not update targets:", error);
   }
-
-  // 4. Fetch updated profiles (now 5 targets) and increment score
-  const updatedProfiles = await getTargetProfiles(conventionId, hunterId);
-  ret.score = await incrementScore(conventionId, hunterId, CAPTURE_REWARD);
-  ret.targets = updatedProfiles; // Full array in DB order
-  ret.replacementTarget = updatedProfiles.find((t) => t?.app_uid === replacementTargetId);
-
-  return ret;
 }
 
 /* Given a hunter, target and a convention, insert a capture pair into the captures table */

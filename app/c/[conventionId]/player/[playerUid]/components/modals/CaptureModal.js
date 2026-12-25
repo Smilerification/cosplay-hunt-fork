@@ -16,6 +16,7 @@ const PANEL_CLASS =
 
 const ERROR_MESSAGES = {
     wrong: "That code doesn't match. Double-check and try again.",
+    duplicate: "You already captured this Hunter.",
     failed: "Something went wrong, please try again.",
 };
 
@@ -25,7 +26,7 @@ export function CaptureModal({
     hunter,
     target,
     onClose,
-    onSuccess,
+    onCapture,
 }) {
     if (!open || !target) return null;
 
@@ -42,15 +43,15 @@ export function CaptureModal({
                 hunter={hunter}
                 target={target}
                 onClose={onClose}
-                onSuccess={onSuccess}
+                onCapture={onCapture}
             />
         </Modal>
     );
 }
 
-export function CaptureContent({ conventionId, hunter, target, onClose, onSuccess }) {
+export function CaptureContent({ conventionId, hunter, target, onClose, onCapture }) {
     const [code, setCode] = useState("");
-    const [status, setStatus] = useState("idle"); // idle | checking | success | wrong | failed
+    const [status, setStatus] = useState("idle"); // idle | checking | success | wrong | duplicate | failed
     const firstInputRef = useRef(null);
 
     async function handleSubmit() {
@@ -59,21 +60,21 @@ export function CaptureContent({ conventionId, hunter, target, onClose, onSucces
         setStatus("checking");
 
         let correct;
+        let result;
         try {
             correct = await checkPlayerCode(conventionId, target.app_uid, code);
+            // Wait until the capture is saved before reporting success
+            if (correct) result = await onCapture(conventionId, hunter.app_uid, target.app_uid);
         } catch (err) {
             // Keep the code, so the Hunter can submit it again right away
-            console.error("[CaptureModal] Checking the code failed:", err);
+            console.error("[CaptureModal] Capture failed:", err);
             setStatus("failed");
             return;
         }
 
         if (correct) {
-            setStatus("success");
-            onSuccess(conventionId, hunter.app_uid, target.app_uid);
-            setTimeout(() => {
-                onClose();
-            }, 900);
+            setStatus(result);
+            if (result === "success") setTimeout(onClose, 900);
         } else {
             setStatus("wrong");
             setCode("");
