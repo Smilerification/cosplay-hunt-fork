@@ -22,7 +22,7 @@ export function PlayerPhoto({ player, conventionId }) {
                 <Avatar
                     src={getPlayerPhotoUrl(player, conventionId)}
                     name={player.name}
-                    className="h-full w-full rounded-sm"
+                    className="h-full w-full rounded-xl"
                 />
             )}
         </div>
