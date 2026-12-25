@@ -37,23 +37,23 @@ export async function removeCaptures(conventionId) {
   return error
 }
 
-/* Get the UID of a random fellow hunter */
+// Log a failed query and stop, so it can't pass for an empty result or a successful save
+function throwOnError(error, message) {
+  if (!error) return;
+  console.error(`${message}:`, error);
+  throw new Error(message);
+}
+
+/* Get the UID of a random fellow hunter, or undefined if there are no targets left */
 export async function getNewTarget(conventionId, hunterId, currentTargets) {
   // TODO: Implement query that only considers records that are:
   // * not already in the logged captures
   // * not already in the target list of the current hunter
-  const captures = await getHunterCaptureIds(conventionId, hunterId)
-
-  if (captures.error) {
-    console.error(captures.error)
-    // Empty target but nonempty error indicates something went wrong on the backend side
-    return { newTarget: undefined, error: captures.error }
-  }
-
-  const forbiddenTargets = currentTargets.concat(captures.targets)
+  const capturedTargets = await getHunterCaptureIds(conventionId, hunterId);
+  const forbiddenTargets = currentTargets.concat(capturedTargets);
 
   /* Select all hunters not equal to the requesting hunter */
-  const { data: candidateTargetIds, findError } = await supabase
+  const { data: candidates, error } = await supabase
     .from("players")
     .select("app_uid")
     .eq("convention_id", conventionId)
@@ -62,83 +62,62 @@ export async function getNewTarget(conventionId, hunterId, currentTargets) {
     .notIn("app_uid", forbiddenTargets)
     .neq("app_uid", hunterId);
 
-  if (findError) {
-    // Empty target but nonempty error indicates something went wrong on the backend side
-    return { newTarget: undefined, error: findError }
-  }
+  throwOnError(error, "Could not find a new target");
 
-  let candidates = candidateTargetIds ? candidateTargetIds : [];
-  let index = Math.floor(Math.random() * candidates.length)
-  let target = candidates[index];
-  // If there is a target, return it. Otherwise return empty with no error, indicating "No targets left"
-  return target ? { newTarget: target.app_uid, error: undefined } : { newTarget: undefined, error: undefined }
+  const index = Math.floor(Math.random() * candidates.length);
+  return candidates[index]?.app_uid;
 }
 
 /* Get the hunters current target list */
 export async function getHunterTargetIds(conventionId, hunterId) {
-  return new Promise(async (resolve) => {
-    /* Select all hunters not equal to the requesting hunter */
-    let { data: hunterLine, error } = await supabase
-      .from("players")
-      .select("*")
-      .eq("convention_id", conventionId)
-      .eq("app_uid", hunterId)
+  const { data: hunter, error } = await supabase
+    .from("players")
+    .select("targets")
+    .eq("convention_id", conventionId)
+    .eq("app_uid", hunterId)
+    .maybeSingle();
 
-    if (hunterLine.length > 0) {
-      hunterLine = hunterLine[0]
-    }
-    resolve(targetListFromString(hunterLine?.targets))
-  })
+  throwOnError(error, "Could not load the target list");
+
+  return targetListFromString(hunter?.targets);
 }
 
-/* Request a new target */
-export async function requestNewTargetAssignment(conventionId, hunterId) {
-  const reqId = Math.random().toString(36).substring(2, 9);
-  const errorStyle = "color: #ef4444; font-weight: bold; background: #450a0a; padding: 2px 6px; border-radius: 4px;";
-
-  let currentTargets = await getHunterTargetIds(conventionId, hunterId);
-
-  const targetCap = typeof NR_TARGETS !== "undefined" ? NR_TARGETS : 0;
-  if (currentTargets.length >= targetCap) {
-    return { newTarget: undefined, targets: currentTargets };
-  }
-
-  const { newTarget, error } = await getNewTarget(conventionId, hunterId, currentTargets);
-
-  if (!newTarget) {
-    return { newTarget: undefined, targets: currentTargets, error };
-  }
-
-  currentTargets.push(newTarget);
-  let targetListString = stringFromTargetList(currentTargets);
-
-  const updateStartTime = performance.now();
-
-  const { data, updateError } = await supabase
+/* Save the hunters target list */
+async function saveTargetIds(conventionId, hunterId, targetIds) {
+  const { error } = await supabase
     .from("players")
-    .update({ "targets": targetListString })
+    .update({ targets: stringFromTargetList(targetIds) })
     .eq("convention_id", conventionId)
     .eq("app_uid", hunterId);
 
-  const updateDuration = (performance.now() - updateStartTime).toFixed(2);
-
-  if (updateError) {
-    console.error(`%c[requestNewTargetAssignment:${reqId}] DB Target String Update Failed (${updateDuration}ms):`, errorStyle, updateError);
-  }
-
-  const fullProfiles = await getTargetProfiles(conventionId, hunterId);
-
-  return { newTarget: newTarget, targets: fullProfiles, error: updateError };
+  throwOnError(error, "Could not save the target list");
 }
 
-/* Fill the open slots in the hunter's target list. Never removes targets, so it needs no cooldown */
-export async function fillTargetList(conventionId, hunterId) {
-  for (let i = 0; i < NR_TARGETS; i++) {
-    const { newTarget } = await requestNewTargetAssignment(conventionId, hunterId);
-    if (!newTarget) break; // List is full, or no targets left
+/* Returns the list with its open slots filled, as far as there are targets left */
+async function addNewTargets(conventionId, hunterId, targetIds) {
+  const filled = [...targetIds];
+
+  while (filled.length < NR_TARGETS) {
+    const newTarget = await getNewTarget(conventionId, hunterId, filled);
+    if (!newTarget) break;
+    filled.push(newTarget);
   }
 
-  return getTargetProfiles(conventionId, hunterId);
+  return filled;
+}
+
+/* Fill the open slots in the hunter's target list. Never removes targets, so it needs no cooldown.
+   Returns the updated targets and how many were added */
+export async function fillTargetList(conventionId, hunterId) {
+  const currentTargets = await getHunterTargetIds(conventionId, hunterId);
+  const newTargets = await addNewTargets(conventionId, hunterId, currentTargets);
+  const added = newTargets.length - currentTargets.length;
+
+  if (added > 0) {
+    await saveTargetIds(conventionId, hunterId, newTargets);
+  }
+
+  return { targets: await getTargetProfiles(conventionId, hunterId), added };
 }
 
 /* Replace the hunter's whole target list, at most once per cooldown.
@@ -151,22 +130,39 @@ export async function refreshTargets(conventionId, hunterId) {
   // Check and start the cooldown in one query, so two requests at once can't both pass
   const { data: refreshed, error } = await supabase
     .from("players")
-    .update({ targets: "", last_refresh: lastRefresh })
+    .update({ last_refresh: lastRefresh })
     .eq("convention_id", conventionId)
     .eq("app_uid", hunterId)
     .or(`last_refresh.is.null,last_refresh.lte."${cooldownStart}"`)
     .select("app_uid");
 
-  if (error) {
-    console.error("[refreshTargets] Could not start the refresh:", error);
-    throw new Error("Could not refresh targets");
-  }
+  throwOnError(error, "Could not start the refresh");
 
   if (refreshed.length === 0) {
     return refreshRefused(conventionId, hunterId);
   }
 
-  return { ok: true, targets: await fillTargetList(conventionId, hunterId), lastRefresh };
+  try {
+    await saveTargetIds(conventionId, hunterId, await addNewTargets(conventionId, hunterId, []));
+  } catch (err) {
+    // The old list is still in place, so let the hunter try again right away
+    await cancelCooldown(conventionId, hunterId);
+    throw err;
+  }
+
+  return { ok: true, targets: await getTargetProfiles(conventionId, hunterId), lastRefresh };
+}
+
+async function cancelCooldown(conventionId, hunterId) {
+  const { error } = await supabase
+    .from("players")
+    .update({ last_refresh: null })
+    .eq("convention_id", conventionId)
+    .eq("app_uid", hunterId);
+
+  if (error) {
+    console.error("Could not cancel the refresh cooldown:", error);
+  }
 }
 
 async function refreshRefused(conventionId, hunterId) {
@@ -205,9 +201,10 @@ async function fetchPlayerRecord(conventionId, playerId, selectFields = "*") {
     .select(selectFields)
     .eq("convention_id", conventionId)
     .eq("app_uid", playerId)
-    .single();
+    .maybeSingle();
 
-  if (error || !data) return null;
+  throwOnError(error, "Could not load the player");
+  if (!data) return null;
 
   return {
     ...data,
@@ -325,22 +322,15 @@ async function replaceCapturedTarget(conventionId, hunterId, targetId) {
   const currentTargets = await getHunterTargetIds(conventionId, hunterId);
   if (!currentTargets.includes(targetId)) return;
 
-  const newTargets = currentTargets.filter((id) => id !== targetId);
+  let newTargets = currentTargets.filter((id) => id !== targetId);
 
-  if (newTargets.length < NR_TARGETS) {
-    const { newTarget } = await getNewTarget(conventionId, hunterId, newTargets);
-    if (newTarget) newTargets.push(newTarget);
+  try {
+    newTargets = await addNewTargets(conventionId, hunterId, newTargets);
+  } catch {
+    // Already logged. The slot stays open, so the hunter can request a new target later
   }
 
-  const { error } = await supabase
-    .from("players")
-    .update({ "targets": stringFromTargetList(newTargets) })
-    .eq("convention_id", conventionId)
-    .eq("app_uid", hunterId);
-
-  if (error) {
-    console.error("[replaceCapturedTarget] Could not update targets:", error);
-  }
+  await saveTargetIds(conventionId, hunterId, newTargets);
 }
 
 /* Given a hunter, target and a convention, insert a capture pair into the captures table */
@@ -358,15 +348,15 @@ export async function insertCapture(conventionId, hunterId, targetId) {
   return error
 }
 
-/* Get the hunters current target list */
+/* Get the UIDs of the targets the hunter has captured */
 async function getHunterCaptureIds(conventionId, hunterId) {
-  return new Promise(async (resolve) => {
-    /* Select all hunters not equal to the requesting hunter */
-    const { data: captures, error } = await supabase
-      .from("captures")
-      .select("target_id")
-      .eq("convention_id", conventionId)
-      .eq("hunter_id", hunterId)
-    resolve({ targets: captures?.map((target) => target.target_id), error: error })
-  })
+  const { data: captures, error } = await supabase
+    .from("captures")
+    .select("target_id")
+    .eq("convention_id", conventionId)
+    .eq("hunter_id", hunterId);
+
+  throwOnError(error, "Could not load the hunter's captures");
+
+  return captures.map((capture) => capture.target_id);
 }
