@@ -1,6 +1,7 @@
--- Run this once in your Supabase project's SQL editor.
+-- Run this once in the SQL editor of a NEW Supabase project.
+-- Existing projects: run the files in supabase/migrations instead.
 -- It creates the tables, locks them down with row-level security,
--- and sets up a public storage bucket for character images.
+-- and sets up the storage buckets for hunter photos and convention logos.
 
 create extension if not exists "pgcrypto";
 
@@ -33,7 +34,7 @@ create table if not exists players (
   image_url text,
   invisible boolean,
   next_reset timestamptz not null default now(),
-  score int not null,
+  score int not null default 0,
   targets text,
   approved int not null,
   created_at timestamptz not null default now(),
@@ -50,6 +51,11 @@ create table if not exists captures (
   capture_time timestamptz not null default now(),
   score int not null
 );
+
+-- A Hunter can capture each Target only once per convention.
+-- performCapture relies on this to refuse double captures.
+create unique index if not exists captures_unique_pair
+  on captures (convention_id, hunter_id, target_id);
 
 -- ── Row Level Security ──────────────────────────────────────────────
 -- Public visitors (the "anon" role) may read convention/character/card
@@ -143,6 +149,14 @@ drop policy if exists "hunter images are publicly readable" on storage.objects;
 create policy "hunter images are publicly readable"
   on storage.objects for select
   using (bucket_id = 'hunter-photos');
+
+-- ── Storage (convention logos) ──────────────────────────────────────
+-- Private bucket: logos are served through signed URLs by
+-- /c/[conventionId]/logo.
+
+insert into storage.buckets (id, name, public)
+values ('convention-logos', 'convention-logos', false)
+on conflict (id) do nothing;
 
 -- ── How to create your first Admin ──────────────────────────────────
 -- In the Supabase dashboard: Authentication > Users > Add user.

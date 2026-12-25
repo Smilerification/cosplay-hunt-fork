@@ -47,7 +47,7 @@ export async function getNewTarget(conventionId, hunterId, currentTargets) {
   const forbiddenTargets = currentTargets.concat(captures.targets)
 
   /* Select all hunters not equal to the requesting hunter */
-  const { data: candidateTargetIds, findError } = await supabase
+  const { data: candidateTargetIds, error: findError } = await supabase
     .from("players")
     .select("app_uid")
     .eq("convention_id", conventionId)
@@ -57,6 +57,7 @@ export async function getNewTarget(conventionId, hunterId, currentTargets) {
     .neq("app_uid", hunterId);
 
   if (findError) {
+    console.error("[getNewTarget] Could not load candidate targets:", findError);
     // Empty target but nonempty error indicates something went wrong on the backend side
     return { newTarget: undefined, error: findError }
   }
@@ -70,19 +71,20 @@ export async function getNewTarget(conventionId, hunterId, currentTargets) {
 
 /* Get the hunters current target list */
 export async function getHunterTargetIds(conventionId, hunterId) {
-  return new Promise(async (resolve) => {
-    /* Select all hunters not equal to the requesting hunter */
-    let { data: hunterLine, error } = await supabase
-      .from("players")
-      .select("*")
-      .eq("convention_id", conventionId)
-      .eq("app_uid", hunterId)
+  const { data: hunterLine, error } = await supabase
+    .from("players")
+    .select("targets")
+    .eq("convention_id", conventionId)
+    .eq("app_uid", hunterId)
+    .maybeSingle();
 
-    if (hunterLine.length > 0) {
-      hunterLine = hunterLine[0]
-    }
-    resolve(targetListFromString(hunterLine?.targets))
-  })
+  // An empty list would look like "no targets" and could overwrite the real one
+  if (error) {
+    console.error("[getHunterTargetIds] Could not load targets:", error);
+    throw new Error("Could not load targets.");
+  }
+
+  return targetListFromString(hunterLine?.targets);
 }
 
 /* Request a new target */
@@ -108,7 +110,7 @@ export async function requestNewTargetAssignment(conventionId, hunterId) {
 
   const updateStartTime = performance.now();
 
-  const { data, updateError } = await supabase
+  const { error: updateError } = await supabase
     .from("players")
     .update({ "targets": targetListString })
     .eq("convention_id", conventionId)
@@ -118,11 +120,12 @@ export async function requestNewTargetAssignment(conventionId, hunterId) {
 
   if (updateError) {
     console.error(`%c[requestNewTargetAssignment:${reqId}] DB Target String Update Failed (${updateDuration}ms):`, errorStyle, updateError);
+    return { newTarget: undefined, targets: await getTargetProfiles(conventionId, hunterId), error: updateError };
   }
 
   const fullProfiles = await getTargetProfiles(conventionId, hunterId);
 
-  return { newTarget: newTarget, targets: fullProfiles, error: updateError };
+  return { newTarget: newTarget, targets: fullProfiles, error: undefined };
 }
 
 export async function requestFreshTargetAssignment(conventionId, appUid) {
@@ -243,6 +246,12 @@ export async function checkPlayerCode(conventionId, targetId, code) {
     .eq("app_uid", targetId)
     .eq("code", code);
 
+  // Otherwise a failed query would look like a wrong code
+  if (error) {
+    console.error("[checkPlayerCode] Could not check code:", error);
+    throw new Error("Could not check code.");
+  }
+
   const isValid = matches?.length > 0;
 
   return isValid;
@@ -261,74 +270,77 @@ async function getCurrentScore(conventionId, hunterId) {
 }
 
 async function incrementScore(conventionId, hunterId, value) {
-  return new Promise(async (resolve) => {
-    const currentScore = await getCurrentScore(conventionId, hunterId);
-    const newScore = currentScore + value;
-    await supabase
-      .from("players")
-      .update({ "score": newScore })
-      .eq("convention_id", conventionId)
-      .eq("app_uid", hunterId);
-    resolve(newScore);
-  })
-
-}
-
-/* Given a target and its code, award the player with score and remove the target from the list, returning the updated target list */
-export async function performCapture(conventionId, hunterId, targetId) {
-  let currentTargets = await getHunterTargetIds(conventionId, hunterId);
-
-  // Track original position before filtering
-  const originalIndex = currentTargets.indexOf(targetId);
-
-  currentTargets = currentTargets.filter((id) => id != targetId);
-
-  let currentScore = await getCurrentScore(conventionId, hunterId);
-
-  let ret = {
-    targets: [],
-    score: currentScore,
-    error: undefined
-  };
-
-  // 1. Log the capture in the table
-  const insertError = await insertCapture(conventionId, hunterId, targetId);
-  if (insertError) {
-    console.error("Error inserting capture:", insertError);
-    ret.error = insertError;
-    return ret;
+  const currentScore = await getCurrentScore(conventionId, hunterId);
+  if (typeof currentScore !== "number") {
+    console.error("[incrementScore] Capture was logged, but the score could not be read:", { hunterId, value });
+    return undefined;
   }
 
-  // 2. Automatically request a replacement target to fill the open slot back up to 5 (NR_TARGETS)
-  let replacementTargetId = undefined;
-  if (currentTargets.length < NR_TARGETS) {
-    const { newTarget, error: newTargetError } = await getNewTarget(conventionId, hunterId, currentTargets);
-    if (newTarget) {
-      replacementTargetId = newTarget;
-      currentTargets.push(newTarget);
-    }
-  }
-
-  // 3. Update Supabase with the new array of target IDs (length 5)
-  const { error: updateError } = await supabase
+  const newScore = currentScore + value;
+  const { error } = await supabase
     .from("players")
-    .update({ "targets": stringFromTargetList(currentTargets) })
+    .update({ "score": newScore })
     .eq("convention_id", conventionId)
     .eq("app_uid", hunterId);
 
-  if (updateError) {
-    console.error("Error updating player targets in DB:", updateError);
-    ret.error = updateError;
-    return ret;
+  if (error) {
+    console.error("[incrementScore] Capture was logged, but its points were not added:", { hunterId, value, error });
+    return currentScore;
+  }
+  return newScore;
+}
+
+// Postgres error code for a row that a unique index refuses
+const UNIQUE_VIOLATION = "23505";
+
+/* Log a capture, award its points and replace the target, returning the updated target list.
+   A repeated capture gives no points and sets alreadyCaptured. Failures return a readable error. */
+export async function performCapture(conventionId, hunterId, targetId) {
+  // 1. Log the capture. The unique index on captures refuses duplicates, also from a second tab or device
+  const insertError = await insertCapture(conventionId, hunterId, targetId);
+  const alreadyCaptured = insertError?.code === UNIQUE_VIOLATION;
+
+  if (insertError && !alreadyCaptured) {
+    console.error("[performCapture] Could not insert capture:", insertError);
+    return { error: "Your capture could not be saved. Please try again." };
   }
 
-  // 4. Fetch updated profiles (now 5 targets) and increment score
-  const updatedProfiles = await getTargetProfiles(conventionId, hunterId);
-  ret.score = await incrementScore(conventionId, hunterId, CAPTURE_REWARD);
-  ret.targets = updatedProfiles; // Full array in DB order
-  ret.replacementTarget = updatedProfiles.find((t) => t?.app_uid === replacementTargetId);
+  // 2. Award the points first: a retry is refused as a duplicate, so they can't be added later
+  const score = alreadyCaptured
+    ? await getCurrentScore(conventionId, hunterId)
+    : await incrementScore(conventionId, hunterId, CAPTURE_REWARD);
 
-  return ret;
+  // 3. Replace the target. Also for a duplicate, in case this step failed the first time
+  await replaceCapturedTarget(conventionId, hunterId, targetId);
+
+  return {
+    alreadyCaptured,
+    score,
+    targets: await getTargetProfiles(conventionId, hunterId),
+  };
+}
+
+/* Remove a captured target from the hunter's list and fill the open slot */
+async function replaceCapturedTarget(conventionId, hunterId, targetId) {
+  const currentTargets = await getHunterTargetIds(conventionId, hunterId);
+  if (!currentTargets.includes(targetId)) return;
+
+  const newTargets = currentTargets.filter((id) => id !== targetId);
+
+  if (newTargets.length < NR_TARGETS) {
+    const { newTarget } = await getNewTarget(conventionId, hunterId, newTargets);
+    if (newTarget) newTargets.push(newTarget);
+  }
+
+  const { error } = await supabase
+    .from("players")
+    .update({ "targets": stringFromTargetList(newTargets) })
+    .eq("convention_id", conventionId)
+    .eq("app_uid", hunterId);
+
+  if (error) {
+    console.error("[replaceCapturedTarget] Could not update targets:", error);
+  }
 }
 
 /* Given a hunter, target and a convention, insert a capture pair into the captures table */

@@ -13,7 +13,7 @@ export function CaptureModal({
     hunter,
     target,
     onClose,
-    onSuccess,
+    onCapture,
 }) {
     if (!open || !target) return null;
 
@@ -24,30 +24,46 @@ export function CaptureModal({
                 hunter={hunter}
                 target={target}
                 onClose={onClose}
-                onSuccess={onSuccess}
+                onCapture={onCapture}
             />
         </Modal>
     );
 }
 
-export function CaptureContent({ conventionId, hunter, target, onClose, onSuccess }) {
+export function CaptureContent({ conventionId, hunter, target, onClose, onCapture }) {
     const [code, setCode] = useState("");
     const [status, setStatus] = useState("idle"); // idle | checking | success | error
+    const [errorMessage, setErrorMessage] = useState("");
 
     async function handleSubmit() {
         if (code.length !== 4 || status === "checking" || status === "success") return;
 
         setStatus("checking");
-        const correct = await checkPlayerCode(conventionId, target.app_uid, code);
-        if (correct) {
+        try {
+            const correct = await checkPlayerCode(conventionId, target.app_uid, code);
+            if (!correct) {
+                showError("That code doesn't match. Double-check and try again.");
+                return;
+            }
+
+            // Only report success once the capture is saved
+            const captureError = await onCapture(conventionId, hunter.app_uid, target.app_uid);
+            if (captureError) {
+                showError(captureError);
+                return;
+            }
+
             setStatus("success");
-            onSuccess(conventionId, hunter.app_uid, target.app_uid);
-            setTimeout(() => {
-                onClose();
-            }, 900);
-        } else {
-            setStatus("error");
+            setTimeout(onClose, 900);
+        } catch (err) {
+            console.error("[CaptureModal] Capture failed:", err);
+            showError("Something went wrong. Please try again.");
         }
+    }
+
+    function showError(message) {
+        setErrorMessage(message);
+        setStatus("error");
     }
 
     const isCaptured = status === "success";
@@ -77,7 +93,7 @@ export function CaptureContent({ conventionId, hunter, target, onClose, onSucces
 
             {status === "error" && (
                 <p className="mt-1 flex items-center justify-center gap-1.5 font-body text-[13px] text-flare">
-                    <CircleAlert size={15} /> That code doesn't match. Double-check and try again.
+                    <CircleAlert size={15} /> {errorMessage}
                 </p>
             )}
             {status === "success" && (

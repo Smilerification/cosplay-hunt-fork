@@ -113,36 +113,22 @@ export default function HunterPage({ convention, hunter, targets }) {
     return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   };
 
-  async function handleCaptureSuccess(conventionId, hunterId, targetId) {
-    const startTime = performance.now();
+  // Saves the capture and updates the page. Returns an error message, or null on success
+  async function handleCapture(conventionId, hunterId, targetId) {
+    const { targets, score, alreadyCaptured, error } = await performCapture(
+      conventionId,
+      hunterId,
+      targetId
+    );
 
-    try {
-      // 1. Destructure targets (full DB array) and score
-      const { targets, score, error } = await performCapture(
-        conventionId,
-        hunterId,
-        targetId
-      );
+    if (error) return error;
 
-      const duration = (performance.now() - startTime).toFixed(2);
+    setCapturedIds((prev) => new Set(prev).add(targetId));
+    if (typeof score === "number") setScore(score);
+    // Overwrite local UI state with exact DB target order
+    setCurrentTargets(targets);
 
-      if (error) {
-        console.error(`[handleCaptureSuccess] performCapture failed (${duration}ms):`, error);
-        return;
-      }
-
-      // 2. Mark target as captured in local tracking set
-      setCapturedIds((prev) => new Set(prev).add(targetId));
-
-      // 3. Update score state
-      setScore(score);
-
-      // 4. Overwrite local UI state with exact DB target order
-      setCurrentTargets(targets);
-
-    } catch (err) {
-      console.error("[handleCaptureSuccess] Unexpected exception thrown:", err);
-    }
+    return alreadyCaptured ? "You already captured this Hunter." : null;
   }
 
   useEffect(() => {
@@ -325,7 +311,7 @@ export default function HunterPage({ convention, hunter, targets }) {
         hunter={resolvedHunter}
         target={captureTarget}
         onClose={() => setCaptureTarget(null)}
-        onSuccess={handleCaptureSuccess}
+        onCapture={handleCapture}
       />
 
       {profileOpen && (

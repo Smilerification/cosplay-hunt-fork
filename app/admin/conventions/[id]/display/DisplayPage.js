@@ -42,18 +42,23 @@ export default function ConventionDisplayPage({ convention }) {
         if (!session || !conventionId) return;
 
         const players = await loadPlayers(conventionId);
+        // Loading failed: keep showing the previous data until the next poll
+        if (!players) return;
+
         const playerMap = new Map(
-            (players || []).map((p) => [p.app_uid || p.uid, p])
+            players.map((p) => [p.app_uid || p.uid, p])
         );
         const leaderboard = players
             .filter((player) => player.approved === approvalStatuses.APPROVED)
             .sort((a, b) => b.score - a.score);
 
         const captures = await loadCaptures(conventionId);
+        if (!captures) return;
+
         const isApproved = (uid) =>
             playerMap.get(uid)?.approved === approvalStatuses.APPROVED;
         // Only show captures where both the hunter and the target are approved
-        const approvedCaptures = (captures || []).filter(
+        const approvedCaptures = captures.filter(
             (capture) =>
                 isApproved(capture.hunter_id) && isApproved(capture.target_id)
         );

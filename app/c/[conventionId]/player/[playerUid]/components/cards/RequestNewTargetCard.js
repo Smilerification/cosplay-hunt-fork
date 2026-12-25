@@ -31,6 +31,8 @@ export function RequestNewTargetCard({ conventionId, hunterId, currentTargetCoun
         );
 
         if (error) {
+          // Still show the targets that were added before the failure
+          if (addedAny) onNewTargets(latestTargets);
           setStatus("error");
           return;
         }
@@ -50,11 +52,10 @@ export function RequestNewTargetCard({ conventionId, hunterId, currentTargetCoun
       } else {
         onNoCharFound(true);
       }
+      setStatus("idle");
     } catch (e) {
       console.error("[RequestNewTargetCard] Error requesting target assignments:", e);
       setStatus("error");
-    } finally {
-      setStatus("idle");
     }
   }
 
@@ -93,9 +94,15 @@ export function RequestNewTargetCard({ conventionId, hunterId, currentTargetCoun
         <h3 className="font-display text-xl leading-none tracking-wide text-parchment">
           Request new targets
         </h3>
-        <p className="mt-1 font-body text-xs text-parchment/60">
-          Fill all open target slots with available cosplayers
-        </p>
+        {status === "error" ? (
+          <p role="alert" className="mt-1 font-body text-xs text-flare">
+            Could not load new targets. Please try again.
+          </p>
+        ) : (
+          <p className="mt-1 font-body text-xs text-parchment/60">
+            Fill all open target slots with available cosplayers
+          </p>
+        )}
       </div>
 
       <button
