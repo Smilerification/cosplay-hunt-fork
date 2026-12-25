@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { createPlayer } from "@/app/actions/player";
 import { MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
 import { Modal } from "@/lib/modals/Modal";
@@ -8,6 +9,7 @@ import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
 import { preparePhotoForUpload } from "@/lib/preparePhotoForUpload";
 
 export default function JoinModal({ convention, onClose }) {
+    const router = useRouter();
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
     const [preparingPhoto, setPreparingPhoto] = useState(false);
@@ -36,18 +38,18 @@ export default function JoinModal({ convention, onClose }) {
 
         setPreparingPhoto(true);
         try {
-            const webpFile = await preparePhotoForUpload(rawFile);
+            const photoFile = await preparePhotoForUpload(rawFile);
 
-            if (webpFile.size > MAX_PHOTO_BYTES) {
+            if (photoFile.size > MAX_PHOTO_BYTES) {
                 e.target.value = "";
                 updateForm("photo", null);
                 setError(
-                    `Your photo is too large (${(webpFile.size / (1024 * 1024)).toFixed(1)} MB) and exceeds the maximum size (${MAX_PHOTO_MB} MB). Please upload a smaller photo.`
+                    `Your photo is too large (${(photoFile.size / (1024 * 1024)).toFixed(1)} MB) and exceeds the maximum size (${MAX_PHOTO_MB} MB). Please upload a smaller photo.`
                 );
                 return;
             }
 
-            updateForm("photo", webpFile);
+            updateForm("photo", photoFile);
         } catch (err) {
             e.target.value = "";
             updateForm("photo", null);
@@ -105,7 +107,17 @@ export default function JoinModal({ convention, onClose }) {
         if (!res.ok) {
             setError(res.error);
             setSaving(false);
+            return;
         }
+
+        if (typeof res.result === "string") {
+            // Not window.location.assign: leaving the page here can cut off the
+            // server action's response and flash Next's error screen.
+            router.push(res.result);
+            return;
+        }
+
+
     }
 
     return (

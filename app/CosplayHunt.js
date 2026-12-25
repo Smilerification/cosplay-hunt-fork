@@ -6,7 +6,7 @@ import AboutSection from "./components/sections/AboutSection";
 import JoinModal from "./components/modals/JoinModal";
 import AccountRecoveryModal from "./components/modals/AccountRecovery";
 
-export default function CosplayHunt({ convention, hunter }) {
+export default function CosplayHunt({ convention, hunter, serverNow }) {
   const [showModal, setShowModal] = useState(false);
   const [showRecoveryModal, setShowRecoveryModal] = useState(false);
 
@@ -15,6 +15,7 @@ export default function CosplayHunt({ convention, hunter }) {
       <HeroSection
         convention={convention}
         hunter={hunter}
+        serverNow={serverNow}
         onJoinClick={() => setShowModal(true)}
         onOpenRecoveryModal={() => setShowRecoveryModal(true)}
       />

@@ -1,40 +1,52 @@
 "use client";
 
 import Avatar from "@/app/c/[conventionId]/player/[playerUid]/components/ui/Avatar";
+import { getVersionedPhotoUrl } from "@/lib/getPhotoUrl";
 
 function getPlayerPhotoUrl(player, conventionId) {
-    if (!player) return null;
+    // Without a photo URL, the avatar falls back to the player's initials
+    if (!player || player.invisible) return null;
 
-    const uid = player.app_uid || player.uid;
-    const cId = conventionId || player.convention_id;
-
-    if (cId && uid) {
-        return `/c/${cId}/player/${uid}/photo`;
-    }
-
-    return player.image_url || null;
+    return getVersionedPhotoUrl(player, conventionId);
 }
 
-export default function PlayerCard({ player, conventionId }) {
-    if (!player) return <div className="w-40" />;
+export function PlayerPhoto({ player, conventionId }) {
+    return (
+        <div className="aspect-[10/13] h-full shrink-0">
+            {player && (
+                <Avatar
+                    src={getPlayerPhotoUrl(player, conventionId)}
+                    name={player.name}
+                    className="h-full w-full rounded-xl text-[min(3.4vw,6vh)] font-bold"
+                />
+            )}
+        </div>
+    );
+}
 
-    const isInvisible = Boolean(player.invisible);
-    const photoUrl = getPlayerPhotoUrl(player, conventionId);
+// Single-line name and character, cut off with "…" at 3/4 of the available width.
+export function PlayerName({ player, align = "left" }) {
+    // Keep the slot so the text in the middle of the card stays centred
+    if (!player) return <div />;
 
     return (
-        <div className="flex w-40 flex-col items-center text-center">
-            <Avatar
-                src={photoUrl}
-                name={player.name}
-                isInvisible={isInvisible}
-                className="w-28 aspect-[9/16] rounded-xl"
-            />
-            <div className="mt-2 flex flex-col items-center">
-                <span className="text-base font-bold text-parchment">{player.name}</span>
-                {!isInvisible && player.character && (
-                    <span className="text-sm text-parchment/60">as {player.character}</span>
-                )}
-            </div>
+        <div
+            className={`max-w-[75%] ${align === "right" ? "self-end text-right" : "self-start"}`}
+        >
+            <p
+                className="truncate text-[min(1.9vw,3.4vh)] font-extrabold leading-tight text-parchment"
+                title={player.name}
+            >
+                {player.name}
+            </p>
+            {!player.invisible && player.character && (
+                <p
+                    className="truncate font-mono text-[min(1.25vw,2.2vh)] font-bold leading-tight text-amber-500/80"
+                    title={player.character}
+                >
+                    {player.character}
+                </p>
+            )}
         </div>
     );
 }

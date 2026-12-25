@@ -28,6 +28,29 @@ export default function AboutSection({ conventionName }) {
                 </div>
             </section>
 
+            <section className="mx-auto max-w-4xl px-6 py-2">
+                <div className="card-shell">
+                    <h2 className="font-display text-3xl font-bold sm:text-4xl">
+                        Game rules
+                    </h2>
+
+                    <div className="mt-6 space-y-4 text-parchment/70">
+                        <p>
+                            When you play our game, please always remember to follow these rules:
+                        </p>
+                        <ul className="list-disc pl-5 space-y-2">
+                            <li>
+                                <strong>Respect other Hunters:</strong> Always be polite and respectful to other Hunters.
+                            </li>
+                            <li>
+                                <strong>Cosplay is not consent:</strong> Please do not touch or harass other Hunters. Always ask for permission before taking photos.
+                            </li>
+                        </ul>
+                    </div>
+
+                </div>
+            </section>
+
             {/* <section className="mx-auto max-w-4xl px-6 py-2">
                 <div className="card-shell">
                     <p className="eyebrow mb-3">Who are we?</p>

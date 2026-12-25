@@ -16,7 +16,13 @@ export default async function Page() {
       hunterData = await loadPlayerFromUid(session.uid);
     }
 
-    return <CosplayHunt convention={conventionData} hunter={hunterData} />;
+    return (
+      <CosplayHunt
+        convention={conventionData}
+        hunter={hunterData}
+        serverNow={Date.now()}
+      />
+    );
   } else {
     return <div>No Convention found</div>;
   }

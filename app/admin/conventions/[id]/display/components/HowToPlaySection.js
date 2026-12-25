@@ -1,36 +1,42 @@
 "use client";
 
+// The instructions take up six lines (the first step wraps), so a line height
+// of a sixth of the QR code keeps both blocks exactly the same height.
+const QR_SIZE = "min(18vh, 10.2vw)";
+
 export default function HowToPlaySection() {
     return (
-        <div className="mt-4">
-            <p className="eyebrow mb-1 shrink-0 text-3xl font-bold">How to play</p>
+        <div className="flex w-full flex-col">
+            <p className="eyebrow mb-[1.5vh] text-center text-[clamp(1.75rem,2.4vw,2.75rem)] font-bold leading-none tracking-wide">
+                How to play
+            </p>
 
-            <div className="grid w-full min-h-0 grid-cols-2 gap-0 items-start">
-                {/* QR Code Container */}
-                <section className="flex h-full w-full items-center justify-center p-1 text-center overflow-hidden">
-                    <img
-                        src="https://dodo.sau.moe/storage/v1/object/public/branding/qr-cos-hunt.png"
-                        alt="Cosplay Hunt QR Code"
-                        className="max-h-full max-w-full rounded-lg object-contain"
-                    />
-                </section>
+            <div className="flex items-start justify-center gap-[1.6vw]">
+                <img
+                    src="https://dodo.sau.moe/storage/v1/object/public/branding/qr-cos-hunt.png"
+                    alt="Cosplay Hunt QR Code"
+                    className="shrink-0 object-contain"
+                    style={{ width: QR_SIZE, height: QR_SIZE }}
+                />
 
-                {/* Instructions Container */}
-                <section className="flex h-full flex-col items-center justify-center py-2 text-center">
-                    <ol className="list-inside list-decimal space-y-3 text-center text-2xl font-medium leading-snug">
-                        <li>
-                            <span>
-                                Go to <b className="text-3xl font-extrabold">cos-hunt.moe</b>
-                                <br />
-                                or scan the QR code
-                            </span>
-                        </li>
-                        <li>Upload your selfie</li>
-                        <li>Look for your targets</li>
-                        <li>Enter their code</li>
-                        <li>Score points</li>
-                    </ol>
-                </section>
+                <ol
+                    className="list-outside list-decimal whitespace-nowrap pl-[3ch] font-mono text-[min(1.1vw,1.95vh)] text-parchment/65"
+                    style={{ lineHeight: `calc(${QR_SIZE} / 6)` }}
+                >
+                    <li>
+                        Go to{" "}
+                        <b className="text-[1.2em] font-bold leading-none text-flare">
+                            cos-hunt.moe
+                        </b>{" "}
+                        or
+                        <br />
+                        scan the QR code
+                    </li>
+                    <li>Upload your selfie</li>
+                    <li>Look for your targets</li>
+                    <li>Enter their code</li>
+                    <li>Score points</li>
+                </ol>
             </div>
         </div>
     );

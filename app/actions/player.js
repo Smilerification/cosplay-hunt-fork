@@ -5,8 +5,9 @@ import { supabase } from "@/lib/supabaseServer";
 import { requestFreshTargetAssignment } from "./target";
 import { landPlayer } from "../components/util/landPlayer";
 import { generateSeededRecoveryCode } from "@/lib/seededGeneration";
-import { approvalStatuses, MAX_PHOTO_BYTES } from "@/lib/constants";
-import { isWebpBuffer } from "@/lib/preparePhotoForUpload";
+import { approvalStatuses, MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
+import { detectPhotoFormat } from "@/lib/photoFormat";
+import { UserFacingError, toActionFailure } from "@/lib/userFacingError";
 
 function parseBooleanField(value) {
     return value === "true" || value === "on" || value === true;
@@ -18,7 +19,16 @@ function getTrimmedString(formData, key) {
 }
 
 // Save player data
+// Returns the player's page URL, or { ok: false, error } for expected failures
 export async function createPlayer(conventionId, formData) {
+    try {
+        return await savePlayer(conventionId, formData);
+    } catch (err) {
+        return toActionFailure(err);
+    }
+}
+
+async function savePlayer(conventionId, formData) {
     const name = getTrimmedString(formData, "name");
     const contact = getTrimmedString(formData, "contact");
     const description = getTrimmedString(formData, "description");
@@ -31,7 +41,7 @@ export async function createPlayer(conventionId, formData) {
 
     if (!name) {
         console.error("%c[createPlayer] Validation Failed: 'name' is missing");
-        throw new Error("Please fill in all required fields.");
+        throw new UserFacingError("Please fill in all required fields.");
     }
 
     if (!invisible && (!hasPhoto || !character || !series)) {
@@ -40,7 +50,7 @@ export async function createPlayer(conventionId, formData) {
             hasCharacter: Boolean(character),
             hasSeries: Boolean(series),
         });
-        throw new Error("Please fill in all required fields.");
+        throw new UserFacingError("Please fill in all required fields.");
     }
 
     const appUid = randomUUID();
@@ -78,11 +88,11 @@ export async function createPlayer(conventionId, formData) {
                 console.error("%c[createPlayer] Rollback failed:", removeError);
             }
         }
-        throw new Error("Could not create your player.");
+        throw new UserFacingError("Could not create your player.");
     }
 
     await requestFreshTargetAssignment(conventionId, appUid);
-    await landPlayer(conventionId, appUid);
+    return await landPlayer(conventionId, appUid);
 }
 
 export async function createPlayerPhoto(playerUid, photo) {
@@ -96,30 +106,33 @@ export async function createPlayerPhoto(playerUid, photo) {
         }
 
         if (photo.size > MAX_PHOTO_BYTES) {
-            throw new Error("Photo exceeds maximum allowed size.");
+            throw new UserFacingError(`Your photo exceeds the maximum size (${MAX_PHOTO_MB} MB).`);
         }
 
         const arrayBuffer = await photo.arrayBuffer();
         const buffer = Buffer.from(arrayBuffer);
 
-        if (!(await isWebpBuffer(buffer))) {
-            throw new Error("Invalid image content. Only WebP images are allowed.");
+        const format = detectPhotoFormat(buffer);
+
+        if (!format) {
+            throw new UserFacingError("This photo could not be read. Please try another one.");
         }
 
         // Normalize path and MIME type server-side instead of trusting client inputs
-        const photoPath = `${playerUid}.webp`;
+        // Every upload gets its own path, so a replaced photo is never served from cache
+        const photoPath = `${playerUid}-${Date.now()}.${format.extension}`;
 
         const { data: uploadData, error: uploadError } = await supabase.storage
             .from("hunter-photos")
             .upload(photoPath, buffer, {
-                contentType: "image/webp",
+                contentType: format.contentType,
                 cacheControl: "3600",
                 upsert: true,
             });
 
         if (uploadError) {
             console.error("❌ [createPlayerPhoto] Photo Upload Failed:", uploadError);
-            throw new Error("Could not upload photo.");
+            throw new UserFacingError("Could not upload photo.");
         }
 
         return photoPath;
@@ -149,15 +162,10 @@ export async function updatePlayerPhoto(playerUid, photo) {
             throw new Error(`Player not found: ${playerUid}`);
         }
 
-        if (currentPlayer.image_url) {
-            const deleteResult = await removePlayerPhotoFromPath(currentPlayer.image_url);
-            if (deleteResult?.storageError) {
-                console.error(`❌ [updatePlayerPhoto] Failed deleting old photo:`, deleteResult.storageError);
-                throw new Error("Could not delete existing player photo.");
-            }
-        }
-
+        // Upload first, so that a rejected photo leaves the current one in place
+        const oldPhotoPath = currentPlayer.image_url;
         const newPhotoPath = await createPlayerPhoto(playerUid, photo);
+        const pathChanged = newPhotoPath !== oldPhotoPath;
 
         const { data: updatedRows, error: updateError } = await supabase
             .from("players")
@@ -167,7 +175,16 @@ export async function updatePlayerPhoto(playerUid, photo) {
 
         if (updateError) {
             console.error(`❌ [updatePlayerPhoto] DB Update Failed:`, updateError);
-            throw new Error("Could not update player image_url.");
+            if (pathChanged) {
+                await deletePhotoFromStorage(newPhotoPath);
+            }
+            throw new UserFacingError("Could not save your new photo.");
+        }
+
+        // The upload already replaced the old file if the path is the same.
+        // A failed delete is logged there and only leaves an unused file behind.
+        if (oldPhotoPath && pathChanged) {
+            await deletePhotoFromStorage(oldPhotoPath);
         }
 
         return newPhotoPath;
@@ -180,6 +197,7 @@ export async function updatePlayerPhoto(playerUid, photo) {
     }
 }
 
+// Returns the updated player, or { ok: false, error } for expected failures
 export async function updatePlayer(playerUid, formData) {
     try {
         if (!playerUid) {
@@ -195,7 +213,7 @@ export async function updatePlayer(playerUid, formData) {
         const photo = formData.get("photo");
 
         if (!name) {
-            throw new Error("Please fill in all required fields.");
+            throw new UserFacingError("Please fill in all required fields.");
         }
 
         const currentPlayer = await loadPlayerFromUid(playerUid);
@@ -208,7 +226,7 @@ export async function updatePlayer(playerUid, formData) {
         const willHavePhoto = hasNewPhoto || Boolean(currentPlayer.image_url);
 
         if (!invisible && (!willHavePhoto || !character || !series)) {
-            throw new Error("Please fill in all required fields.");
+            throw new UserFacingError("Please fill in all required fields.");
         }
 
         const updates = {
@@ -241,7 +259,7 @@ export async function updatePlayer(playerUid, formData) {
                 details: error.details,
                 hint: error.hint,
             });
-            throw new Error("Could not update player.");
+            throw new UserFacingError("Could not update player.");
         }
 
         const result = data?.[0] ?? null;
@@ -251,7 +269,7 @@ export async function updatePlayer(playerUid, formData) {
             `❌ [updatePlayer] Failed:`,
             err
         );
-        throw err;
+        return toActionFailure(err);
     }
 }
 
