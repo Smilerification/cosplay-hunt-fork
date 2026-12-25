@@ -12,10 +12,9 @@ create table if not exists conventions (
   name text not null,
   theme text,
   logo_url text,
-  start_date timestamptz not null default now(),
-  end_date timestamptz not null default now(),
+  start_date timestamptz not null,
+  end_date timestamptz not null,
   created_at timestamptz not null default now(),
-  times text,
   venue text,
   address text,
   stand_location text
@@ -36,7 +35,7 @@ create table if not exists players (
   next_reset timestamptz not null default now(),
   score int not null default 0,
   targets text,
-  approved int not null,
+  approved int not null default 0,
   created_at timestamptz not null default now(),
   last_refresh timestamptz default null,
   recovery_code text,
@@ -47,7 +46,7 @@ create table if not exists captures (
   id uuid primary key default gen_random_uuid(),
   convention_id uuid not null references conventions(id) on delete cascade,
   hunter_id uuid not null references players(app_uid) on delete cascade,
-  target_id uuid not null references players(app_uid),
+  target_id uuid not null references players(app_uid) on delete cascade,
   capture_time timestamptz not null default now(),
   score int not null
 );
@@ -58,11 +57,9 @@ create unique index if not exists captures_unique_pair
   on captures (convention_id, hunter_id, target_id);
 
 -- ── Row Level Security ──────────────────────────────────────────────
--- Public visitors (the "anon" role) may read convention/character/card
--- data, submit a cosplay entry, and edit their own entry's details —
--- but they can never touch the "approved" column, no matter what they
--- send in the payload (enforced at the column-grant level below, not
--- just by policy, so it fails hard rather than silently).
+-- Public visitors (the "anon" role) may read conventions and players and
+-- submit a pending player. They can't update or delete anything.
+-- The app itself uses the service role on the server, which skips these rules.
 --
 -- Only logged-in Admins (any row in Supabase Auth counts as an Admin
 -- here — invite trusted people only) may create/edit/delete
@@ -70,6 +67,8 @@ create unique index if not exists captures_unique_pair
 
 alter table conventions enable row level security;
 alter table players enable row level security;
+-- No policies on captures: only the server (service role) can use it.
+alter table captures enable row level security;
 
 drop policy if exists "conventions are publicly readable" on conventions;
 drop policy if exists "admins manage conventions" on conventions;
@@ -91,16 +90,9 @@ create policy "characters are publicly readable"
   on players for select using (true);
 
 -- players: anyone (including anon) can create a submission
--- but column grants below stop anon from ever writing "approved"
+-- but only as pending (approved = 0)
 create policy "anyone can submit a character"
   on players for insert to anon with check (
-    approved = 0
-  );
-
--- players: anyone (including anon) can update a row —
--- column grants below prevent anon from modifying "approved"
-create policy "anyone can update characters"
-  on players for update to anon with check (
     approved = 0
   );
 
@@ -108,34 +100,15 @@ create policy "admins manage characters"
   on players for all using (auth.role() = 'authenticated')
   with check (auth.role() = 'authenticated');
 
--- ── Column-level privileges ───────────────────────────────────────
--- RLS controls *which rows*, this controls *which columns*.
--- Postgres checks column grants before RLS policies are evaluated,
--- so this is what actually keeps anon away from "approved".
-
-revoke update on players from anon, authenticated;
-
-grant update (
-  name, contact, character, series, description, image_url,
-  invisible, next_reset, score, targets
-) on players to anon, authenticated;
-
--- only authenticated may additionally write "approved"
-grant update (approved) on players to authenticated;
-
--- Approved field should always be 0 for new players
-alter table players
-  alter column approved set default 0;
-
 -- ── Storage (hunter photos) ─────────────────────────────────────────
--- Public bucket for hunter photos with bucket-level MIME and size limits
+-- Private bucket for hunter photos with bucket-level MIME and size limits
 -- as a backstop alongside client-side conversion and Server Action checks.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'hunter-photos',
   'hunter-photos',
-  true,
+  false,
   5242880, -- 5 MB (5 * 1024 * 1024)
   array['image/webp', 'image/jpeg']
 )
@@ -151,11 +124,10 @@ create policy "hunter images are publicly readable"
   using (bucket_id = 'hunter-photos');
 
 -- ── Storage (convention logos) ──────────────────────────────────────
--- Private bucket: logos are served through signed URLs by
--- /c/[conventionId]/logo.
+-- Public bucket: logos are not personal data.
 
 insert into storage.buckets (id, name, public)
-values ('convention-logos', 'convention-logos', false)
+values ('convention-logos', 'convention-logos', true)
 on conflict (id) do nothing;
 
 -- ── How to create your first Admin ──────────────────────────────────

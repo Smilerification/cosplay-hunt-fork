@@ -1,5 +1,5 @@
--- Run this once in the SQL editor of an EXISTING project (issues #38 and #62).
--- New projects don't need it: supabase/schema.sql already includes these changes.
+-- Issue #38: a Hunter can capture each Target only once per convention.
+-- Run this once in the SQL editor of the live project.
 --
 -- It runs as one transaction, so if any step fails nothing is changed.
 -- Running it a second time is harmless.
@@ -9,12 +9,12 @@ begin;
 -- Keep new captures out between the clean-up and the creation of the index.
 lock table public.captures in share row exclusive mode;
 
--- 1. Remove duplicate captures, keeping the first one of each Hunter and Target.
---    Hunters who had duplicates get their score recalculated from the captures
---    that remain. Everyone else's score is left alone.
+-- 1. Remove duplicate captures, keeping the first one of each Hunter and Target,
+--    and take back the points they gave. Not every score matches the capture log,
+--    so a score never drops by more than the removed duplicates, and never below
+--    the captures that remain. Hunters without duplicates keep their score.
 with ranked as (
-  select id,
-         hunter_id,
+  select id, convention_id, hunter_id, score,
          row_number() over (
            partition by convention_id, hunter_id, target_id
            order by capture_time, id
@@ -25,33 +25,23 @@ removed as (
   delete from public.captures c
   using ranked r
   where c.id = r.id and r.attempt > 1
-  returning c.hunter_id
 ),
--- This statement still sees the table as it was before the delete,
--- so only the first captures are counted.
-corrected as (
-  select c.hunter_id, c.convention_id, sum(c.score) as score
-  from public.captures c
-  join ranked r on r.id = c.id and r.attempt = 1
-  where c.hunter_id in (select hunter_id from removed)
-  group by c.hunter_id, c.convention_id
+totals as (
+  select convention_id, hunter_id,
+         sum(score) filter (where attempt = 1) as kept,
+         sum(score) filter (where attempt > 1) as duplicate
+  from ranked
+  group by convention_id, hunter_id
 )
 update public.players p
-set score = corrected.score
-from corrected
-where p.app_uid = corrected.hunter_id
-  and p.convention_id = corrected.convention_id;
+set score = least(p.score, greatest(t.kept, p.score - t.duplicate))
+from totals t
+where t.duplicate > 0
+  and p.app_uid = t.hunter_id
+  and p.convention_id = t.convention_id;
 
 -- 2. Refuse duplicates from now on.
 create unique index if not exists captures_unique_pair
   on public.captures (convention_id, hunter_id, target_id);
-
--- 3. createPlayer doesn't send a score, so the database has to provide it.
-alter table public.players alter column score set default 0;
-
--- 4. Bucket for convention logos. An existing bucket keeps its settings.
-insert into storage.buckets (id, name, public)
-values ('convention-logos', 'convention-logos', false)
-on conflict (id) do nothing;
 
 commit;
