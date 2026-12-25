@@ -8,14 +8,15 @@ import {
     getCountdownParts,
 } from "@/lib/formatDateTime";
 
-export default function HeroSection({ convention, hunter, onJoinClick, onOpenRecoveryModal }) {
+export default function HeroSection({ convention, hunter, serverNow, onJoinClick, onOpenRecoveryModal }) {
     const [imgError, setImgError] = useState(false);
 
     const formattedDate = formatTextDate(convention?.start_date);
     const startTime = formatCompactTime(convention?.start_date);
     const endTime = formatCompactTime(convention?.end_date);
 
-    const [now, setNow] = useState(null);
+    // Start from the server time so the first render already shows the correct state
+    const [now, setNow] = useState(serverNow);
     const wasCountingDownRef = useRef(false);
     const hasReloadedRef = useRef(false);
 
@@ -49,10 +50,7 @@ export default function HeroSection({ convention, hunter, onJoinClick, onOpenRec
         return () => clearInterval(intervalId);
     }, [convention?.start_date]);
 
-    const countdown =
-        now === null
-            ? { isStarted: true, formatted: "00:00:00:00" }
-            : getCountdownParts(convention?.start_date, now);
+    const countdown = getCountdownParts(convention?.start_date, now);
 
     const handleJoinClick = (e) => {
         if (onJoinClick) {
