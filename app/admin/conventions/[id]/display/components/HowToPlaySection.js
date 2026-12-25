@@ -19,7 +19,7 @@ export default function HowToPlaySection() {
 
                 {/* Instructions Container */}
                 <section className="flex h-full flex-col items-start justify-center text-left">
-                    <ol className="list-inside list-decimal space-y-2 text-[clamp(1.2rem,1.75vw,2.15rem)] font-semibold leading-snug">
+                    <ol className="list-inside list-decimal space-y-1 text-[clamp(1.2rem,1.75vw,2.15rem)] font-semibold leading-snug">
                         <li>
                             <span>
                                 Go to{" "}
