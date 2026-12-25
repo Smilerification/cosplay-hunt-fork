@@ -57,8 +57,7 @@ create unique index if not exists captures_unique_pair
   on captures (convention_id, hunter_id, target_id);
 
 -- ── Row Level Security ──────────────────────────────────────────────
--- Public visitors (the "anon" role) may read conventions and submit a
--- pending player. They can't read players, or update or delete anything.
+-- Public visitors (the "anon" role) may only read conventions.
 -- The app itself uses the service role on the server, which skips these rules.
 --
 -- Only logged-in Admins (any row in Supabase Auth counts as an Admin
@@ -85,15 +84,7 @@ create policy "admins manage conventions"
   on conventions for all using (auth.role() = 'authenticated')
   with check (auth.role() = 'authenticated');
 
--- players: no public read policy, as the app only reads players on the server
-
--- players: anyone (including anon) can create a submission
--- but only as pending (approved = 0)
-create policy "anyone can submit a character"
-  on players for insert to anon with check (
-    approved = 0
-  );
-
+-- players: no public policies, as the app only uses players on the server
 create policy "admins manage characters"
   on players for all using (auth.role() = 'authenticated')
   with check (auth.role() = 'authenticated');
