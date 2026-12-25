@@ -3,11 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
-import { loadPlayerFromRecovery } from "@/app/actions/player";
+import { recoverPlayer } from "@/app/actions/player";
 import { formatNumber } from "@/lib/formatNumber";
 import { Modal } from "@/lib/modals/Modal";
 import { LoadingDots } from "@/lib/ui/LoadingDots";
-import { landPlayer } from "../util/landPlayer";
 
 export default function AccountRecoveryModal({ conventionId, onClose }) {
     const router = useRouter();
@@ -25,8 +24,12 @@ export default function AccountRecoveryModal({ conventionId, onClose }) {
         setError("");
 
         try {
-            const playerUid = await loadPlayerFromRecovery(cleanCode);
-            const redirectPage = await landPlayer(conventionId, playerUid);
+            const redirectPage = await recoverPlayer(conventionId, cleanCode);
+            if (redirectPage?.ok === false) {
+                setError(redirectPage.error);
+                return;
+            }
+
             // Not window.location.assign: see JoinModal.
             router.push(redirectPage);
 
@@ -35,7 +38,7 @@ export default function AccountRecoveryModal({ conventionId, onClose }) {
         } catch (err) {
             if (isRedirectError(err)) throw err;
             console.error("Recovery failed:", err);
-            setError(err?.message ?? "Invalid recovery code.");
+            setError("Something went wrong. Please try again.");
         } finally {
             setSaving(false);
         }

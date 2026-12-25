@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { supabase } from "@/lib/supabaseServer";
 import { targetListFromString } from "@/lib/targetList";
-import { getTargetInformation, getTargetProfiles } from "@/app/actions/target";
+import { getTargetProfiles } from "@/app/actions/target";
 import { readHunterSession } from "@/lib/hunterSession";
 import HunterPage from "./hunterProfile";
 import HunterProfileClosed from "./hunterProfileClosed";

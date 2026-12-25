@@ -109,14 +109,16 @@ export default function HunterPage({ convention, hunter, targets }) {
     return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   };
 
-  // Saves the capture and updates the page. Returns "success", "duplicate" or "failed"
-  async function handleCapture(conventionId, hunterId, targetId) {
-    const { targets, score, alreadyCaptured, error } = await performCapture(
+  // Saves the capture and updates the page. Returns "success", "wrong", "duplicate" or "failed"
+  async function handleCapture(conventionId, hunterId, targetId, code) {
+    const { targets, score, wrongCode, alreadyCaptured, error } = await performCapture(
       conventionId,
       hunterId,
-      targetId
+      targetId,
+      code
     );
 
+    if (wrongCode) return "wrong";
     if (error) return "failed";
 
     setCapturedIds((prev) => new Set(prev).add(targetId));
