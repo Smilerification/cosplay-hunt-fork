@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { Eyebrow } from "../ui/Eyebrow";
 import Avatar from "../ui/Avatar";
-import { Modal } from "@/lib/modals/Modal";
+import { CenteredModal } from "@/lib/modals/CenteredModal";
 import { ErrorBubble } from "@/lib/ui/ErrorBubble";
 import { updatePlayerVisibility } from "@/app/actions/player";
 import { DetailRow } from "../ui/DetailedRow";
 import ConfirmationModal from "@/lib/modals/ConfirmationModal";
 import { EditProfileModal } from "./EditProfileModal";
 import { approvalStatuses } from "@/lib/constants";
+import { formatPlayerCode } from "@/lib/formatPlayerCode";
 
 export function HunterProfileContent({
     hunter,
@@ -126,12 +127,9 @@ export function HunterProfileContent({
 
     return (
         <>
-            <Modal
+            <CenteredModal
                 labelledBy="hunter-profile-title"
                 onClose={onClose}
-                backdropClassName="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-                panelClassName="relative max-h-[86vh] w-full max-w-md overflow-y-auto rounded-3xl border border-parchment/10 bg-ink-light px-6 py-5"
-                handleClassName=""
             >
                 <div className="mb-3.5 flex items-center gap-3.5 pr-8">
                     {!isInvisible && currentPhotoUrl ? (
@@ -184,14 +182,7 @@ export function HunterProfileContent({
 
                 <dl className="divide-y divide-parchment/10 border-t border-parchment/10">
                     <DetailRow label="Hunter" value={currentHunter?.name} />
-                    <DetailRow
-                        label="Code"
-                        value={
-                            currentHunter?.code
-                                ? String(currentHunter.code).padStart(4, "0")
-                                : "----"
-                        }
-                    />
+                    <DetailRow label="Code" value={formatPlayerCode(currentHunter?.code)} />
                     <DetailRow label="Score" value={score} />
                     <DetailRow label="Contact" value={currentHunter?.contact || "—"} />
                 </dl>
@@ -231,7 +222,7 @@ export function HunterProfileContent({
                         </button>
                     )}
                 </div>
-            </Modal>
+            </CenteredModal>
 
             {/* Visibility Confirmation Modal */}
             <ConfirmationModal

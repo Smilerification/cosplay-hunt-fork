@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { UserRound, ChevronRight, Minus, Check, X } from "lucide-react";
 import { approvalStatuses, approvalStatusLabels } from "@/lib/constants";
+import { formatPlayerCode } from "@/lib/formatPlayerCode";
 import Avatar from "./components/ui/Avatar";
 
 // ---------------------------------------------------------------------------
@@ -55,7 +56,7 @@ export function MissionBar({ hunter, score, photoUrl, onOpenProfile }) {
                     className="h-9 w-9 rounded-full text-[11px]"
                 />
                 <span className="rounded-lg border border-parchment/10 bg-ink-light px-2.5 py-1 font-mono text-[15px] tracking-wide text-parchment">
-                    Your code: {hunter?.code ? String(hunter.code).padStart(4, "0") : "----"}
+                    Your code: {formatPlayerCode(hunter?.code)}
                 </span>
 
                 {/* Profile Status Indicator */}

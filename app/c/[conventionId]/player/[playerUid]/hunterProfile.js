@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { RefreshCcw } from "lucide-react";
 import { NR_TARGETS, REFRESH_COOLDOWN_MILLISECONDS, REFRESH_COOLDOWN_MINUTES } from "@/lib/constants";
 import { performCapture, refreshTargets } from "@/app/actions/target";
+import { getPhotoRoute } from "@/lib/getPhotoUrl";
 
 // UI Components & Cards
 import { MissionBar } from "./MissionBar";
@@ -39,9 +40,7 @@ export default function HunterPage({ convention, hunter, targets }) {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState("");
   const [hunterPhotoUrl, setHunterPhotoUrl] = useState(
-    convention?.id && hunter?.app_uid
-      ? `/c/${convention.id}/player/${hunter.app_uid}/photo`
-      : null
+    getPhotoRoute(convention?.id, hunter?.app_uid)
   );
 
   useEffect(() => {
@@ -50,11 +49,7 @@ export default function HunterPage({ convention, hunter, targets }) {
   }, [hunter]);
 
   useEffect(() => {
-    setHunterPhotoUrl(
-      convention?.id && hunter?.app_uid
-        ? `/c/${convention.id}/player/${hunter.app_uid}/photo`
-        : null
-    );
+    setHunterPhotoUrl(getPhotoRoute(convention?.id, hunter?.app_uid));
   }, [convention?.id, hunter?.app_uid]);
 
   // Sync visibility state if hunter prop updates externally

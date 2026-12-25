@@ -4,55 +4,46 @@ import { randomUUID } from "crypto";
 import { removeCaptures } from "./target";
 import { removePlayers } from "./player";
 import { zonedDateTimeToUtcIso } from "@/lib/convertTime";
+import { getTrimmedString, isNonEmptyFile } from "@/lib/formFields";
+import { logDbError } from "@/lib/logDbError";
+
+// The fields of the convention form, both when creating and when editing
+function readConventionFields(formData) {
+  return {
+    name: getTrimmedString(formData, "name"),
+    theme: getTrimmedString(formData, "theme"),
+    venue: getTrimmedString(formData, "venue"),
+    address: getTrimmedString(formData, "address"),
+    stand_location: getTrimmedString(formData, "stand_location"),
+    start_date: zonedDateTimeToUtcIso(getTrimmedString(formData, "start_date")),
+    end_date: zonedDateTimeToUtcIso(getTrimmedString(formData, "end_date")),
+  };
+}
 
 // Create convention data
 export async function createConvention(formData) {
   try {
-    // Required fields
-    const name = formData.get("name");
-    const venue = formData.get("venue");
-    const rawStartDate = formData.get("start_date")?.toString() || "";
-    const rawEndDate = formData.get("end_date")?.toString() || "";
+    const conventionFields = readConventionFields(formData);
 
-    const start_date = zonedDateTimeToUtcIso(rawStartDate);
-    const end_date = zonedDateTimeToUtcIso(rawEndDate);
-
-    if (!start_date || !end_date) {
+    if (!conventionFields.start_date || !conventionFields.end_date) {
       throw new Error("Start and end dates are required.");
     }
 
-    // Optional fields
-    const theme = formData.get("theme");
-    const address = formData.get("address");
-    const stand_location = formData.get("stand_location");
-    const logo = formData.get("logo");
-
     const conventionId = randomUUID();
 
-    const logoPath = await createConventionLogo(conventionId, logo);
+    const logoPath = await createConventionLogo(conventionId, formData.get("logo"));
 
     const newRow = {
       id: conventionId,
-      name: name?.toString().trim() || "",
-      theme: theme?.toString().trim() || "",
+      ...conventionFields,
       logo_url: logoPath,
-      start_date,
-      end_date,
       created_at: new Date().toISOString(),
-      venue: venue?.toString().trim() || "",
-      address: address?.toString().trim() || "",
-      stand_location: stand_location?.toString().trim() || "",
     };
 
     const { error } = await supabase.from("conventions").insert(newRow);
 
     if (error) {
-      console.error(`❌ [createConvention] DB Insert Failed:`, {
-        code: error.code,
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
-      });
+      logDbError("[createConvention] DB Insert Failed", error);
       throw new Error("Could not create convention.");
     }
   } catch (err) {
@@ -63,7 +54,7 @@ export async function createConvention(formData) {
 
 async function createConventionLogo(conventionId, logo) {
   try {
-    if (!(logo instanceof File) || logo.size === 0) {
+    if (!isNonEmptyFile(logo)) {
       return null;
     }
 
@@ -94,32 +85,9 @@ async function createConventionLogo(conventionId, logo) {
 // Update convention data
 export async function updateConvention(conventionId, formData) {
   try {
-    // Required fields
-    const name = formData.get("name");
-    const venue = formData.get("venue");
-    const rawStartDate = formData.get("start_date")?.toString() || "";
-    const rawEndDate = formData.get("end_date")?.toString() || "";
+    const updates = readConventionFields(formData);
 
-    const start_date = zonedDateTimeToUtcIso(rawStartDate);
-    const end_date = zonedDateTimeToUtcIso(rawEndDate);
-
-    // Optional fields
-    const theme = formData.get("theme");
-    const address = formData.get("address");
-    const stand_location = formData.get("stand_location");
-    const logo = formData.get("logo");
-
-    const updates = {
-      name: name?.toString().trim() || "",
-      start_date,
-      end_date,
-      theme: theme?.toString().trim() || "",
-      venue: venue?.toString().trim() || "",
-      address: address?.toString().trim() || "",
-      stand_location: stand_location?.toString().trim() || "",
-    };
-
-    const logoPath = await updateConventionLogo(conventionId, logo);
+    const logoPath = await updateConventionLogo(conventionId, formData.get("logo"));
     if (logoPath) {
       updates.logo_url = logoPath;
     }
@@ -131,12 +99,7 @@ export async function updateConvention(conventionId, formData) {
       .select();
 
     if (error) {
-      console.error(`❌ [updateConvention] DB Update Failed:`, {
-        code: error.code,
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
-      });
+      logDbError("[updateConvention] DB Update Failed", error);
       throw new Error("Could not update convention.");
     }
 
@@ -152,7 +115,7 @@ export async function updateConventionLogo(conventionId, logo) {
       throw new Error("Convention ID is required.");
     }
 
-    if (!(logo instanceof File) || logo.size === 0) {
+    if (!isNonEmptyFile(logo)) {
       return null;
     }
 
@@ -305,12 +268,7 @@ export async function loadConvention(conventionId) {
       .eq("id", conventionId);
 
     if (error) {
-      console.error(`❌ [loadConvention] Supabase Query Error:`, {
-        code: error.code,
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
-      });
+      logDbError("[loadConvention] Supabase Query Error", error);
       return null;
     }
 

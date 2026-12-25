@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { Modal } from "@/lib/modals/Modal";
+import { CenteredModal } from "@/lib/modals/CenteredModal";
 import ConfirmationModal from "@/lib/modals/ConfirmationModal";
 import { LoadingDots } from "@/lib/ui/LoadingDots";
 import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
@@ -12,6 +12,7 @@ import Avatar from "../ui/Avatar";
 import { PhotoModal } from "./PhotoModal";
 import { DeleteHunterPhotoModal } from "./DeleteHunterPhotoModal";
 import { approvalStatuses } from "@/lib/constants";
+import { isNonEmptyFile } from "@/lib/formFields";
 import { preparePhotoForUpload } from "@/lib/preparePhotoForUpload";
 
 function withCacheBust(url, version) {
@@ -158,8 +159,7 @@ export function EditProfileModal({
         }
 
         const playerUid = currentHunter?.app_uid ?? hunter?.app_uid;
-        const uploadedFile = formData.get("photo");
-        const hasUploadedFile = uploadedFile instanceof File && uploadedFile.size > 0;
+        const hasUploadedFile = isNonEmptyFile(formData.get("photo"));
 
         const res = await FormSubmission({
             action: updatePlayer,
@@ -260,14 +260,13 @@ export function EditProfileModal({
     }
 
     return (
-        <Modal
+        <CenteredModal
             labelledBy="profile-edit-title"
             onClose={() => {
                 onClose?.();
             }}
-            backdropClassName="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-            panelClassName="relative max-h-[86vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-parchment/10 bg-ink-light px-6 py-5"
-            handleClassName=""
+            backdropClassName="z-[70] bg-black/70"
+            panelClassName="max-w-2xl px-6 py-5"
         >
             <h2 id="profile-edit-title" className="font-display text-2xl text-parchment mb-2">
                 Edit Profile
@@ -448,6 +447,6 @@ export function EditProfileModal({
                 }}
                 onDeleted={handlePhotoDeleted}
             />
-        </Modal>
+        </CenteredModal>
     );
 }

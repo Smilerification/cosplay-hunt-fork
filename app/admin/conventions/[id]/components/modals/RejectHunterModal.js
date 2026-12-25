@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Modal } from "@/lib/modals/Modal";
+import { CenteredModal } from "@/lib/modals/CenteredModal";
 import { LoadingDots } from "@/lib/ui/LoadingDots";
 import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
 import { updatePlayerApproval, updatePlayerRejection } from "@/app/actions/player";
@@ -68,12 +68,11 @@ export function RejectHunterModal({
     };
 
     return (
-        <Modal
+        <CenteredModal
             labelledBy="reject-hunter-title"
             onClose={onClose}
-            backdropClassName="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-            panelClassName="relative max-h-[86vh] w-full max-w-md overflow-y-auto rounded-3xl border border-parchment/10 bg-ink-light px-6 pb-6 pt-12"
-            handleClassName=""
+            backdropClassName="z-[70] bg-black/75"
+            panelClassName="max-w-md px-6 pb-6 pt-12"
         >
             <div className="pt-1">
                 <Eyebrow className="text-flare">Reject Submission</Eyebrow>
@@ -135,6 +134,6 @@ export function RejectHunterModal({
                     </div>
                 </form>
             </div>
-        </Modal>
+        </CenteredModal>
     );
 }

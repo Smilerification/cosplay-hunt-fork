@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Eyebrow } from "../ui/Eyebrow";
-import { Modal } from "@/lib/modals/Modal";
+import { CenteredModal } from "@/lib/modals/CenteredModal";
 import { ErrorBubble } from "@/lib/ui/ErrorBubble";
 import { initialsFor } from "../utils/hunterUtils";
 import { approvalStatusLabels, approvalStatuses } from "@/lib/constants";
@@ -10,6 +10,7 @@ import { updatePlayerApproval } from "@/app/actions/player";
 import { CaptureButton } from "./CaptureModal";
 import { DetailRow } from "../ui/DetailedRow";
 import { formatNumber } from "@/lib/formatNumber";
+import { formatPlayerCode } from "@/lib/formatPlayerCode";
 import { getPhotoUrl } from "@/lib/getPhotoUrl";
 import { RejectHunterModal } from "@/app/admin/conventions/[id]/components/modals/RejectHunterModal";
 
@@ -107,12 +108,10 @@ export function TargetInfoContent({
 
     return (
         <>
-            <Modal
+            <CenteredModal
                 labelledBy="target-info-title"
                 onClose={onClose}
-                backdropClassName="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-                panelClassName="relative max-h-[86vh] w-full max-w-md overflow-y-auto rounded-3xl border border-parchment/10 bg-ink-light px-6 pb-5 pt-12"
-                handleClassName=""
+                panelClassName="max-w-md px-6 pb-5 pt-12"
             >
                 <div className="pt-1">
                     <div className="mb-4 flex aspect-[16/11] w-full items-center justify-center overflow-hidden rounded-2xl bg-ink">
@@ -160,10 +159,7 @@ export function TargetInfoContent({
                             <Eyebrow className="mb-1 text-flare">Admin Details</Eyebrow>
                             <dl className="divide-y divide-parchment/10">
                                 <DetailRow label="Player Name" value={target.name || "—"} />
-                                <DetailRow
-                                    label="Code"
-                                    value={target?.code ? String(target.code).padStart(4, "0") : "----"}
-                                />
+                                <DetailRow label="Code" value={formatPlayerCode(target.code)} />
                                 <DetailRow label="Contact" value={target.contact || "—"} />
                                 <DetailRow
                                     label="Visibility"
@@ -217,7 +213,7 @@ export function TargetInfoContent({
                         </div>
                     )}
                 </div>
-            </Modal>
+            </CenteredModal>
 
             {isAdmin && isRejectModalOpen && (
                 <RejectHunterModal

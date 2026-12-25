@@ -6,6 +6,7 @@ import { createPlayer } from "@/app/actions/player";
 import { MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
 import { Modal } from "@/lib/modals/Modal";
 import { LoadingDots } from "@/lib/ui/LoadingDots";
+import { FormField } from "@/lib/ui/FormField";
 import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
 import { preparePhotoForUpload } from "@/lib/preparePhotoForUpload";
 
@@ -165,34 +166,22 @@ export default function JoinModal({ convention, onClose }) {
                 {!form.invisible && (
                     <>
                         <div className="grid gap-5 sm:grid-cols-2">
-                            <div>
-                                <label className="eyebrow mb-2 block" htmlFor="character">
-                                    Character
-                                </label>
-                                <input
-                                    id="character"
-                                    className="field-input"
-                                    type="text"
-                                    placeholder="Character name"
-                                    value={form.character}
-                                    onChange={(e) => updateForm("character", e.target.value)}
-                                    required
-                                />
-                            </div>
-                            <div>
-                                <label className="eyebrow mb-2 block" htmlFor="series">
-                                    Series
-                                </label>
-                                <input
-                                    id="series"
-                                    className="field-input"
-                                    type="text"
-                                    placeholder="Anime, game, movie, etc."
-                                    value={form.series}
-                                    onChange={(e) => updateForm("series", e.target.value)}
-                                    required
-                                />
-                            </div>
+                            <FormField
+                                id="character"
+                                label="Character"
+                                placeholder="Character name"
+                                value={form.character}
+                                onChange={(value) => updateForm("character", value)}
+                                required
+                            />
+                            <FormField
+                                id="series"
+                                label="Series"
+                                placeholder="Anime, game, movie, etc."
+                                value={form.series}
+                                onChange={(value) => updateForm("series", value)}
+                                required
+                            />
                         </div>
 
                         <div>
@@ -215,34 +204,22 @@ export default function JoinModal({ convention, onClose }) {
                     </>
                 )}
 
-                <div>
-                    <label className="eyebrow mb-2 block" htmlFor="participant-name">
-                        Nickname
-                    </label>
-                    <input
-                        id="participant-name"
-                        className="field-input"
-                        type="text"
-                        placeholder="Name on leaderboard"
-                        value={form.name}
-                        onChange={(e) => updateForm("name", e.target.value)}
-                        required
-                    />
-                </div>
+                <FormField
+                    id="participant-name"
+                    label="Nickname"
+                    placeholder="Name on leaderboard"
+                    value={form.name}
+                    onChange={(value) => updateForm("name", value)}
+                    required
+                />
 
-                <div>
-                    <label className="eyebrow mb-2 block" htmlFor="participant-contact">
-                        Socials
-                    </label>
-                    <input
-                        id="participant-contact"
-                        className="field-input"
-                        type="text"
-                        placeholder="Instagram, Discord, TikTok, E-mail, etc."
-                        value={form.contact}
-                        onChange={(e) => updateForm("contact", e.target.value)}
-                    />
-                </div>
+                <FormField
+                    id="participant-contact"
+                    label="Socials"
+                    placeholder="Instagram, Discord, TikTok, E-mail, etc."
+                    value={form.contact}
+                    onChange={(value) => updateForm("contact", value)}
+                />
 
                 <div>
                     <label className="eyebrow mb-2 block" htmlFor="description">

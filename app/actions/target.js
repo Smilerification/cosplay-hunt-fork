@@ -7,6 +7,7 @@ import {
   REFRESH_COOLDOWN_MILLISECONDS,
   REFRESH_COOLDOWN_MINUTES,
 } from "@/lib/constants";
+import { getPhotoRoute } from "@/lib/getPhotoUrl";
 import { supabase } from "@/lib/supabaseServer";
 import { stringFromTargetList, targetListFromString } from "@/lib/targetList";
 
@@ -208,7 +209,7 @@ async function fetchPlayerRecord(conventionId, playerId, selectFields = "*") {
 
   return {
     ...data,
-    photoUrl: `/c/${conventionId}/player/${data.app_uid}/photo`,
+    photoUrl: getPhotoRoute(conventionId, data.app_uid),
   };
 }
 
