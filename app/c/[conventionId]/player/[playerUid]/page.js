@@ -19,8 +19,13 @@ export default async function Page({ params }) {
   const cookieStore = await cookies();
   const session = readHunterSession(cookieStore);
 
+  // Not logged in (anymore), e.g. after the nightly logout
+  if (!session) {
+    redirect("/");
+  }
+
   // The URL does not match the player's own cookie.
-  if (!session || session.uid !== playerUid || session.cid !== conventionId) {
+  if (session.uid !== playerUid || session.cid !== conventionId) {
     notFound();
   }
 
