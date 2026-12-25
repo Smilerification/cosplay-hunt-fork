@@ -97,53 +97,60 @@ export default function ConventionDisplayPage({ convention }) {
 
     if (loading || !session) {
         return (
-            <div className="flex h-screen items-center justify-center p-[5vh]">
+            <div className="flex h-dvh items-center justify-center p-[4vh]">
                 <p className="text-xl text-parchment/50">Loading…</p>
             </div>
         );
     }
 
     return (
-        <div className="relative flex h-screen w-screen flex-col overflow-hidden p-[4vh_4vw_2vh_4vw]">
-            <p className="eyebrow mb-2 shrink-0 text-center text-6xl font-black">
+        <div className="relative flex h-dvh w-screen flex-col overflow-hidden px-[3.5vw] pt-[2.5vh] pb-[2vh]">
+            <p className="eyebrow mb-2 shrink-0 text-center text-[clamp(2rem,3.6vw,3.75rem)] font-black leading-none">
                 Cosplay Hunt
             </p>
 
-            <div className="grid flex-1 min-h-0 grid-cols-2 gap-0">
+            <div className="grid min-h-0 flex-1 grid-cols-2 gap-0">
                 {/* Left Column */}
-                <section className="flex h-full min-h-0 w-full flex-col border-r border-gray-700 pr-10 text-center">
-                    <p className="eyebrow mb-2 shrink-0 text-[clamp(1.75rem,2.4vw,2.75rem)] font-bold tracking-wide pb-4">
+                <section className="flex h-full min-h-0 w-full flex-col border-r border-gray-700 pr-8 text-center">
+                    <p
+                        className="eyebrow mb-3 shrink-0 font-bold tracking-wide pb-4"
+                        style={{ fontSize: "clamp(1.75rem, 2.4vw, 2.75rem)" }}
+                    >
                         Leaderboard
                     </p>
 
-                    <div className="flex min-h-0 w-full flex-1 flex-col">
+                    <div className="min-h-0 w-full flex-1 overflow-hidden">
                         <LeaderBoard
                             leaderBoard={leaderBoard}
                             displayAmount={10}
-                            textSize="text-[clamp(1.15rem,1.65vw,2.1rem)] leading-tight"
+                            textSize="text-[clamp(0.95rem,1.35vw,1.65rem)] leading-snug"
                             isDisplay={true}
                         />
                     </div>
 
-                    <HowToPlaySection />
+                    <div className="mt-3 shrink-0">
+                        <HowToPlaySection />
+                    </div>
                 </section>
 
                 {/* Right Column */}
-                <LatestCapturesSection
-                    currentHunters={currentHunters}
-                    currentTargets={currentTargets}
-                    latestCaptures={latestCaptures}
-                    conventionId={conventionId}
-                />
+                <div className="flex h-full min-h-0 min-w-0 w-full flex-col pl-8">
+                    <LatestCapturesSection
+                        currentHunters={currentHunters}
+                        currentTargets={currentTargets}
+                        latestCaptures={latestCaptures}
+                        conventionId={conventionId}
+                    />
+                </div>
             </div>
 
             {/* Display-Sized Countdown Footer */}
-            <div className="mt-2 shrink-0 border-t-2 border-gray-700 bg-black/40 py-3 text-center">
-                <div className="flex flex-col items-center justify-center gap-0">
-                    <span className="text-sm font-bold uppercase tracking-[0.25em] text-amber-500/80 font-mono">
+            <div className="mt-2 shrink-0 border-t-2 border-gray-700 bg-black/40 py-2 text-center">
+                <div className="flex flex-col items-center justify-center">
+                    <span className="font-mono text-xs font-bold uppercase tracking-[0.25em] text-amber-500/80">
                         TIME REMAINING
                     </span>
-                    <span className="font-mono text-[6.6rem] font-black leading-none tracking-wider text-white tabular-nums drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]">
+                    <span className="font-mono text-[clamp(2.75rem,7.5vh,6.25rem)] font-black leading-none tracking-wider text-white tabular-nums drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]">
                         {countdown}
                     </span>
                 </div>
@@ -152,7 +159,7 @@ export default function ConventionDisplayPage({ convention }) {
             {/* Return Link */}
             <Link
                 href={`/admin/conventions/${conventionId}`}
-                className="fixed bottom-4 left-6 z-10 font-mono text-sm text-parchment/50 transition-colors hover:text-parchment"
+                className="fixed bottom-3 left-20 z-10 font-mono text-xs text-parchment/50 transition-colors hover:text-parchment"
             >
                 ← Return
             </Link>
