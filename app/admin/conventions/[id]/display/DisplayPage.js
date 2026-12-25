@@ -105,17 +105,14 @@ export default function ConventionDisplayPage({ convention }) {
 
     return (
         <div className="relative flex h-dvh w-screen flex-col overflow-hidden px-[3.5vw] pt-[2.5vh] pb-[2vh]">
-            <p className="eyebrow mb-2 shrink-0 text-center text-[clamp(2rem,3.6vw,3.75rem)] font-black leading-none">
+            <p className="eyebrow mb-[1vh] shrink-0 text-[clamp(2rem,3.6vw,3.75rem)] font-black leading-none text-white">
                 Cosplay Hunt
             </p>
 
-            <div className="grid min-h-0 flex-1 grid-cols-2 gap-0">
+            <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,35fr)_minmax(0,65fr)]">
                 {/* Left Column */}
-                <section className="flex h-full min-h-0 w-full flex-col border-r border-gray-700 pr-8 text-center">
-                    <p
-                        className="eyebrow mb-3 shrink-0 font-bold tracking-wide pb-4"
-                        style={{ fontSize: "clamp(1.75rem, 2.4vw, 2.75rem)" }}
-                    >
+                <section className="flex h-full min-h-0 min-w-0 flex-col pr-[1.6vw]">
+                    <p className="eyebrow mb-[1.5vh] shrink-0 text-center text-[clamp(1.75rem,2.4vw,2.75rem)] font-bold leading-none tracking-wide">
                         Leaderboard
                     </p>
 
@@ -123,18 +120,28 @@ export default function ConventionDisplayPage({ convention }) {
                         <LeaderBoard
                             leaderBoard={leaderBoard}
                             displayAmount={10}
-                            textSize="text-[clamp(0.95rem,1.35vw,1.65rem)] leading-snug"
+                            textSize="text-[min(1.35vw,2.4vh)] leading-tight"
                             isDisplay={true}
                         />
                     </div>
 
-                    <div className="mt-3 shrink-0">
+                    <div className="my-[3.5vh] shrink-0">
                         <HowToPlaySection />
+                    </div>
+
+                    {/* Countdown */}
+                    <div className="card-shell shrink-0 bg-parchment/5 px-4 py-2 font-mono">
+                        <p className="text-[min(0.85vw,1.5vh)] font-bold uppercase tracking-[0.25em] text-flare">
+                            Time remaining
+                        </p>
+                        <p className="text-right text-[min(4.2vw,7.5vh)] font-black leading-none tracking-wider text-parchment/75 tabular-nums">
+                            {countdown}
+                        </p>
                     </div>
                 </section>
 
                 {/* Right Column */}
-                <div className="flex h-full min-h-0 min-w-0 w-full flex-col pl-8">
+                <div className="h-full min-h-0 min-w-0 border-l border-parchment/15 pl-[1.6vw]">
                     <LatestCapturesSection
                         currentHunters={currentHunters}
                         currentTargets={currentTargets}
@@ -144,22 +151,10 @@ export default function ConventionDisplayPage({ convention }) {
                 </div>
             </div>
 
-            {/* Display-Sized Countdown Footer */}
-            <div className="mt-2 shrink-0 border-t-2 border-gray-700 bg-black/40 py-2 text-center">
-                <div className="flex flex-col items-center justify-center">
-                    <span className="font-mono text-xs font-bold uppercase tracking-[0.25em] text-amber-500/80">
-                        TIME REMAINING
-                    </span>
-                    <span className="font-mono text-[clamp(2.75rem,7.5vh,6.25rem)] font-black leading-none tracking-wider text-white tabular-nums drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]">
-                        {countdown}
-                    </span>
-                </div>
-            </div>
-
             {/* Return Link */}
             <Link
                 href={`/admin/conventions/${conventionId}`}
-                className="fixed bottom-3 left-20 z-10 font-mono text-xs text-parchment/50 transition-colors hover:text-parchment"
+                className="fixed right-4 top-2 z-10 font-mono text-xs text-parchment/50 transition-colors hover:text-parchment"
             >
                 ← Return
             </Link>
