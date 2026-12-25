@@ -124,7 +124,7 @@ export default function HunterPage({ convention, hunter, targets }) {
     if (error) return error;
 
     setCapturedIds((prev) => new Set(prev).add(targetId));
-    if (typeof score === "number") setScore(score);
+    setScore(score);
     // Overwrite local UI state with exact DB target order
     setCurrentTargets(targets);
 
