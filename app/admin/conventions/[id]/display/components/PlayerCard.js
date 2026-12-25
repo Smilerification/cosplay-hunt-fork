@@ -3,7 +3,8 @@
 import Avatar from "@/app/c/[conventionId]/player/[playerUid]/components/ui/Avatar";
 
 function getPlayerPhotoUrl(player, conventionId) {
-    if (!player) return null;
+    // Without a photo URL, the avatar falls back to the player's initials
+    if (!player || player.invisible) return null;
 
     const uid = player.app_uid || player.uid;
     const cId = conventionId || player.convention_id;
@@ -22,7 +23,7 @@ export function PlayerPhoto({ player, conventionId }) {
                 <Avatar
                     src={getPlayerPhotoUrl(player, conventionId)}
                     name={player.name}
-                    className="h-full w-full rounded-xl"
+                    className="h-full w-full rounded-xl text-[min(3.4vw,6vh)] font-bold"
                 />
             )}
         </div>

@@ -50,10 +50,13 @@ export default function ConventionDisplayPage({ convention }) {
             .sort((a, b) => b.score - a.score);
 
         const captures = await loadCaptures(conventionId);
-        const approvedCaptures = (captures || []).filter((capture) => {
-            const hunter = playerMap.get(capture.hunter_id);
-            return hunter && hunter.approved === approvalStatuses.APPROVED;
-        });
+        const isApproved = (uid) =>
+            playerMap.get(uid)?.approved === approvalStatuses.APPROVED;
+        // Only show captures where both the hunter and the target are approved
+        const approvedCaptures = (captures || []).filter(
+            (capture) =>
+                isApproved(capture.hunter_id) && isApproved(capture.target_id)
+        );
         const latestCaptures = approvedCaptures
             .sort((a, b) => new Date(b.capture_time) - new Date(a.capture_time))
             .slice(0, 3);
