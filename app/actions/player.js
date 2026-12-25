@@ -91,7 +91,13 @@ async function savePlayer(conventionId, formData) {
         throw new UserFacingError("Could not create your player.");
     }
 
-    await fillTargetList(conventionId, appUid);
+    try {
+        await fillTargetList(conventionId, appUid);
+    } catch (err) {
+        // The player exists already, and can request targets on their own page
+        console.error("[createPlayer] Could not assign the first targets:", err);
+    }
+
     return await landPlayer(conventionId, appUid);
 }
 

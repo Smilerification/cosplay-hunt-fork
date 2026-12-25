@@ -6,7 +6,7 @@ import { useAdminSession } from "@/lib/useAdminSession";
 import { approvalStatuses, REFRESH_PERIOD } from "@/lib/constants";
 import { usePolling } from "@/lib/usePolling";
 import { loadCaptures } from "@/app/actions/target";
-import { loadPlayers, loadPlayerFromUid } from "@/app/actions/player";
+import { loadPlayers } from "@/app/actions/player";
 import { formatCountdownHHMMSS } from "@/lib/formatDateTime";
 import LeaderBoard from "../components/LeaderBoard";
 
@@ -21,6 +21,7 @@ export default function ConventionDisplayPage({ convention }) {
     const [latestCaptures, setCaptures] = useState([]);
     const [currentTargets, setTargets] = useState([]);
     const [currentHunters, setHunters] = useState([]);
+    const [loadFailed, setLoadFailed] = useState(false);
 
     // Real-time Countdown State
     const [countdown, setCountdown] = useState("00:00:00");
@@ -41,59 +42,46 @@ export default function ConventionDisplayPage({ convention }) {
     const loadAll = useCallback(async () => {
         if (!session || !conventionId) return;
 
-        const players = await loadPlayers(conventionId);
-        const playerMap = new Map(
-            (players || []).map((p) => [p.app_uid || p.uid, p])
-        );
+        let players;
+        let captures;
+        try {
+            [players, captures] = await Promise.all([
+                loadPlayers(conventionId),
+                loadCaptures(conventionId),
+            ]);
+        } catch (err) {
+            console.error("[DisplayPage] Could not reach the server:", err);
+        }
+
+        // Both are empty lists when there is no data, and missing when loading failed.
+        // Keep showing the last data then, the next poll tries again
+        if (!players || !captures) {
+            setLoadFailed(true);
+            return;
+        }
+
+        const playerMap = new Map(players.map((player) => [player.app_uid, player]));
+        const isApproved = (uid) =>
+            playerMap.get(uid)?.approved === approvalStatuses.APPROVED;
+
         const leaderboard = players
             .filter((player) => player.approved === approvalStatuses.APPROVED)
             .sort((a, b) => b.score - a.score);
 
-        const captures = await loadCaptures(conventionId);
-        const isApproved = (uid) =>
-            playerMap.get(uid)?.approved === approvalStatuses.APPROVED;
         // Only show captures where both the hunter and the target are approved
-        const approvedCaptures = (captures || []).filter(
-            (capture) =>
-                isApproved(capture.hunter_id) && isApproved(capture.target_id)
-        );
-        const latestCaptures = approvedCaptures
+        const latestCaptures = captures
+            .filter(
+                (capture) =>
+                    isApproved(capture.hunter_id) && isApproved(capture.target_id)
+            )
             .sort((a, b) => new Date(b.capture_time) - new Date(a.capture_time))
             .slice(0, 3);
 
-        const hunterIds = latestCaptures?.map((c) => c.hunter_id) ?? [];
-        const targetIds = latestCaptures?.map((c) => c.target_id) ?? [];
-
-        const fetchedHunters = await loadPlayerFromUid(hunterIds);
-        const fetchedTargets = await loadPlayerFromUid(targetIds);
-
-        const uniqueHunters = Array.isArray(fetchedHunters)
-            ? fetchedHunters
-            : fetchedHunters
-                ? [fetchedHunters]
-                : [];
-        const uniqueTargets = Array.isArray(fetchedTargets)
-            ? fetchedTargets
-            : fetchedTargets
-                ? [fetchedTargets]
-                : [];
-
-        const hunters = hunterIds.map(
-            (id) =>
-                uniqueHunters.find((player) => (player.app_uid || player.uid) === id) ||
-                null
-        );
-
-        const targets = targetIds.map(
-            (id) =>
-                uniqueTargets.find((player) => (player.app_uid || player.uid) === id) ||
-                null
-        );
-
-        setLeaderBoard(Array.isArray(leaderboard) ? leaderboard : []);
-        setCaptures(Array.isArray(latestCaptures) ? latestCaptures : []);
-        setHunters(Array.isArray(hunters) ? hunters : hunters ? [hunters] : []);
-        setTargets(Array.isArray(targets) ? targets : targets ? [targets] : []);
+        setLeaderBoard(leaderboard);
+        setCaptures(latestCaptures);
+        setHunters(latestCaptures.map((capture) => playerMap.get(capture.hunter_id)));
+        setTargets(latestCaptures.map((capture) => playerMap.get(capture.target_id)));
+        setLoadFailed(false);
     }, [conventionId, session]);
 
     usePolling(loadAll, session ? REFRESH_PERIOD * 1000 : null);
@@ -153,6 +141,15 @@ export default function ConventionDisplayPage({ convention }) {
                     />
                 </div>
             </div>
+
+            {loadFailed && (
+                <p
+                    role="alert"
+                    className="fixed bottom-2 right-4 z-10 rounded-lg border border-flare/30 bg-ink px-3 py-1.5 font-mono text-xs text-flare"
+                >
+                    Could not load the latest data. Trying again…
+                </p>
+            )}
 
             {/* Return Link */}
             <Link
