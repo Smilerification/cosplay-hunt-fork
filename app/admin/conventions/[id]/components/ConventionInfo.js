@@ -206,7 +206,7 @@ export function ConventionInfo({ convention }) {
                 title="Delete Logo?"
                 itemName={logoToDelete ? `the logo of ${logoToDelete.name}` : ""}
                 confirmLabel="Yes, delete"
-                loadingLabel="Deleting..."
+                loadingLabel="Deleting"
                 isLoading={deleting}
                 error={error}
                 variant="danger"

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createConvention } from "@/app/actions/convention";
 import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
+import { LoadingDots } from "@/lib/ui/LoadingDots";
 
 export default function ConventionForm({ onConventionCreated }) {
     const [form, setForm] = useState({
@@ -153,7 +154,7 @@ export default function ConventionForm({ onConventionCreated }) {
                 {error && <p className="text-sm text-flare">{error}</p>}
 
                 <button className="btn-primary" type="submit" disabled={saving}>
-                    {saving ? "Creating…" : "Create convention"}
+                    {saving ? <>Creating<LoadingDots /></> : "Create convention"}
                 </button>
             </form>
         </section>

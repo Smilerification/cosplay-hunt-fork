@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Modal } from "@/lib/modals/Modal";
+import { LoadingDots } from "@/lib/ui/LoadingDots";
 import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
 import { updatePlayerApproval, updatePlayerRejection } from "@/app/actions/player";
 import { approvalStatuses } from "@/lib/constants";
@@ -129,7 +130,7 @@ export function RejectHunterModal({
                             disabled={isSubmitting}
                             className="cursor-pointer rounded-xl bg-flare px-4 py-2.5 font-body text-sm font-bold text-ink transition hover:bg-flare/90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-flare/50 disabled:opacity-50"
                         >
-                            {isSubmitting ? "Rejecting..." : "Confirm Rejection"}
+                            {isSubmitting ? <>Rejecting<LoadingDots /></> : "Confirm Rejection"}
                         </button>
                     </div>
                 </form>

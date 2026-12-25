@@ -6,6 +6,7 @@ import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { loadPlayerFromRecovery } from "@/app/actions/player";
 import { formatNumber } from "@/lib/formatNumber";
 import { Modal } from "@/lib/modals/Modal";
+import { LoadingDots } from "@/lib/ui/LoadingDots";
 import { landPlayer } from "../util/landPlayer";
 
 export default function AccountRecoveryModal({ conventionId, onClose }) {
@@ -90,7 +91,7 @@ export default function AccountRecoveryModal({ conventionId, onClose }) {
                         className="btn-primary"
                         disabled={saving}
                     >
-                        {saving ? "Submitting…" : "Submit"}
+                        {saving ? <>Submitting<LoadingDots /></> : "Submit"}
                     </button>
                 </div>
             </form>

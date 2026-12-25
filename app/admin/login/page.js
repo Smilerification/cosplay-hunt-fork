@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { LoadingDots } from "@/lib/ui/LoadingDots";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -59,7 +60,7 @@ export default function AdminLoginPage() {
         {error && <p className="text-sm text-flare">{error}</p>}
 
         <button className="btn-primary w-full" type="submit" disabled={loading}>
-          {loading ? "Signing in…" : "Sign in"}
+          {loading ? <>Signing in<LoadingDots /></> : "Sign in"}
         </button>
       </form>
 

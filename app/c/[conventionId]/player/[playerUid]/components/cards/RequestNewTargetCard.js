@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { fillTargetList } from "@/app/actions/target";
+import { LoadingDots } from "@/lib/ui/LoadingDots";
 
 export function RequestNewTargetCard({ conventionId, hunterId, onNewTargets, onNoCharFound }) {
   const [status, setStatus] = useState("idle"); // idle | loading | error
@@ -51,7 +52,7 @@ export function RequestNewTargetCard({ conventionId, hunterId, onNewTargets, onN
         </div>
 
         <span className="mt-4 font-mono text-xs uppercase tracking-wider text-parchment/60 group-hover:text-parchment">
-          {isLoading ? "Fetching targets..." : "Request new targets"}
+          {isLoading ? <>Fetching targets<LoadingDots /></> : "Request new targets"}
         </span>
       </button>
 
@@ -79,7 +80,7 @@ export function RequestNewTargetCard({ conventionId, hunterId, onNewTargets, onN
         {isLoading ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            Requesting…
+            <span>Requesting<LoadingDots /></span>
           </>
         ) : (
           <>
