@@ -1,6 +1,12 @@
 "use server";
 
-import { approvalStatuses, CAPTURE_REWARD, NR_TARGETS } from "@/lib/constants";
+import {
+  approvalStatuses,
+  CAPTURE_REWARD,
+  NR_TARGETS,
+  REFRESH_COOLDOWN_MILLISECONDS,
+  REFRESH_COOLDOWN_MINUTES,
+} from "@/lib/constants";
 import { supabase } from "@/lib/supabaseServer";
 import { stringFromTargetList, targetListFromString } from "@/lib/targetList";
 
@@ -125,58 +131,62 @@ export async function requestNewTargetAssignment(conventionId, hunterId) {
   return { newTarget: newTarget, targets: fullProfiles, error: updateError };
 }
 
-export async function requestFreshTargetAssignment(conventionId, appUid) {
-  const errorStyle = "color: #ef4444; font-weight: bold; background: #450a0a; padding: 2px 6px; border-radius: 4px;";
+/* Fill the open slots in the hunter's target list. Never removes targets, so it needs no cooldown */
+export async function fillTargetList(conventionId, hunterId) {
+  for (let i = 0; i < NR_TARGETS; i++) {
+    const { newTarget } = await requestNewTargetAssignment(conventionId, hunterId);
+    if (!newTarget) break; // List is full, or no targets left
+  }
 
-  // 1. Reset player target state
-  const { error: updateError } = await supabase
+  return getTargetProfiles(conventionId, hunterId);
+}
+
+/* Replace the hunter's whole target list, at most once per cooldown.
+   Returns { ok: true, targets, lastRefresh }, or { ok: false, error, lastRefresh } during the cooldown */
+export async function refreshTargets(conventionId, hunterId) {
+  const now = Date.now();
+  const lastRefresh = new Date(now).toISOString();
+  const cooldownStart = new Date(now - REFRESH_COOLDOWN_MILLISECONDS).toISOString();
+
+  // Check and start the cooldown in one query, so two requests at once can't both pass
+  const { data: refreshed, error } = await supabase
     .from("players")
-    .update({ targets: "" })
+    .update({ targets: "", last_refresh: lastRefresh })
     .eq("convention_id", conventionId)
-    .eq("app_uid", appUid);
+    .eq("app_uid", hunterId)
+    .or(`last_refresh.is.null,last_refresh.lte."${cooldownStart}"`)
+    .select("app_uid");
 
-  if (updateError) {
-    console.error("%c[API] Error resetting player targets in Supabase:", errorStyle, updateError);
+  if (error) {
+    console.error("[refreshTargets] Could not start the refresh:", error);
+    throw new Error("Could not refresh targets");
   }
 
-  // 2. Request targets until limit is reached or pool is exhausted
-  const targetLimit = typeof NR_TARGETS !== "undefined" ? NR_TARGETS : 3;
-  let rawTargets = [];
-
-  for (let i = 0; i < targetLimit; i++) {
-    const result = await requestNewTargetAssignment(conventionId, appUid);
-
-    // Capture target state if returned
-    if (Array.isArray(result?.targets)) {
-      rawTargets = result.targets;
-    }
-
-    // Stop early if no new target could be assigned and no network error occurred
-    if (!result?.newTarget && !result?.error) {
-      break;
-    }
+  if (refreshed.length === 0) {
+    return refreshRefused(conventionId, hunterId);
   }
 
-  // 3. Extract and sanitize target UUIDs
-  const targetIds = rawTargets
-    .map((t) => (typeof t === "object" && t !== null ? t.app_uid : t))
-    .filter(Boolean);
+  return { ok: true, targets: await fillTargetList(conventionId, hunterId), lastRefresh };
+}
 
-  if (targetIds.length === 0) {
-    return [];
+async function refreshRefused(conventionId, hunterId) {
+  const { data: hunter, error } = await supabase
+    .from("players")
+    .select("last_refresh")
+    .eq("convention_id", conventionId)
+    .eq("app_uid", hunterId)
+    .maybeSingle();
+
+  if (error || !hunter?.last_refresh) {
+    console.error("[refreshTargets] Hunter not found:", error);
+    throw new Error("Could not refresh targets");
   }
 
-  // 4. Fetch public target profile data via getTargetInformation
-  try {
-    const targetProfiles = await Promise.all(
-      targetIds.map((targetId) => getTargetInformation(targetId, conventionId))
-    );
-
-    return targetProfiles.filter(Boolean);
-  } catch (error) {
-    console.error("%c[API] Error fetching target profiles via getTargetInformation:", errorStyle, error);
-    return [];
-  }
+  return {
+    ok: false,
+    error: `You can only refresh once every ${REFRESH_COOLDOWN_MINUTES} minutes.`,
+    lastRefresh: hunter.last_refresh,
+  };
 }
 
 /* Returns the player-visible data for the targets of a given hunter */

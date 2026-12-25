@@ -2,7 +2,7 @@
 
 import { randomUUID } from "crypto";
 import { supabase } from "@/lib/supabaseServer";
-import { requestFreshTargetAssignment } from "./target";
+import { fillTargetList } from "./target";
 import { landPlayer } from "../components/util/landPlayer";
 import { generateSeededRecoveryCode } from "@/lib/seededGeneration";
 import { approvalStatuses, MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
@@ -91,7 +91,7 @@ async function savePlayer(conventionId, formData) {
         throw new UserFacingError("Could not create your player.");
     }
 
-    await requestFreshTargetAssignment(conventionId, appUid);
+    await fillTargetList(conventionId, appUid);
     return await landPlayer(conventionId, appUid);
 }
 
@@ -271,21 +271,6 @@ export async function updatePlayer(playerUid, formData) {
         );
         return toActionFailure(err);
     }
-}
-
-export async function updatePlayerLastRefresh(playerUid, status) {
-    const { data, error } = await supabase
-        .from("players")
-        .update({ last_refresh: status })
-        .eq("app_uid", playerUid)
-        .select();
-
-    if (error) {
-        console.error("%c[DB] Supabase update failed:", "color: #ef4444; font-weight: bold;", error);
-        throw new Error(error.message);
-    }
-
-    return data;
 }
 
 export async function updatePlayerApproval(playerUid, status) {
