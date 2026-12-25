@@ -131,11 +131,48 @@ export async function requestNewTargetAssignment(conventionId, hunterId) {
   return { newTarget: newTarget, targets: fullProfiles, error: updateError };
 }
 
-/* Fill the open slots in the hunter's target list. Never removes targets, so it needs no cooldown */
+/* Fill the open slots in the hunter's target list. Never removes targets, so it needs no cooldown.
+   Picks all new targets at once: one by one takes several queries per target, which made joining slow */
 export async function fillTargetList(conventionId, hunterId) {
-  for (let i = 0; i < NR_TARGETS; i++) {
-    const { newTarget } = await requestNewTargetAssignment(conventionId, hunterId);
-    if (!newTarget) break; // List is full, or no targets left
+  const [currentTargets, captures, candidates] = await Promise.all([
+    getHunterTargetIds(conventionId, hunterId),
+    getHunterCaptureIds(conventionId, hunterId),
+    supabase
+      .from("players")
+      .select("app_uid")
+      .eq("convention_id", conventionId)
+      .eq("invisible", false)
+      .eq("approved", approvalStatuses.APPROVED)
+      .neq("app_uid", hunterId),
+  ]);
+
+  const readError = captures.error || candidates.error;
+  if (readError) {
+    console.error("[fillTargetList] Could not load possible targets:", readError);
+    return getTargetProfiles(conventionId, hunterId);
+  }
+
+  const forbiddenTargets = new Set([...currentTargets, ...captures.targets]);
+  const available = candidates.data
+    .map((player) => player.app_uid)
+    .filter((id) => !forbiddenTargets.has(id));
+
+  const newTargets = [];
+  while (currentTargets.length + newTargets.length < NR_TARGETS && available.length > 0) {
+    const index = Math.floor(Math.random() * available.length);
+    newTargets.push(...available.splice(index, 1));
+  }
+
+  if (newTargets.length > 0) {
+    const { error } = await supabase
+      .from("players")
+      .update({ "targets": stringFromTargetList([...currentTargets, ...newTargets]) })
+      .eq("convention_id", conventionId)
+      .eq("app_uid", hunterId);
+
+    if (error) {
+      console.error("[fillTargetList] Could not save targets:", error);
+    }
   }
 
   return getTargetProfiles(conventionId, hunterId);
