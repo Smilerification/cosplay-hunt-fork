@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabaseServer";
 import { loadPlayerFromUid } from "@/app/actions/player";
 import { readHunterSession } from "@/lib/hunterSession";
+import { isAdminRequest } from "@/lib/adminSession";
 
 export async function GET(request, { params }) {
   // 1. Properly await and extract conventionId and playerUid matching folder structure
@@ -11,7 +12,9 @@ export async function GET(request, { params }) {
   const cookieStore = await cookies();
   const session = readHunterSession(cookieStore);
 
-  if (!session || session.cid !== conventionId) {
+  const isHunter = session?.cid === conventionId;
+
+  if (!isHunter && !(await isAdminRequest(cookieStore, supabase))) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
