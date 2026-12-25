@@ -243,6 +243,12 @@ export async function checkPlayerCode(conventionId, targetId, code) {
     .eq("app_uid", targetId)
     .eq("code", code);
 
+  // Don't report a failed check as a wrong code
+  if (error) {
+    console.error("Failed to check player code:", error);
+    throw new Error("Failed to check player code");
+  }
+
   const isValid = matches?.length > 0;
 
   return isValid;
@@ -278,7 +284,7 @@ async function incrementScore(conventionId, hunterId, value) {
 const UNIQUE_VIOLATION = "23505";
 
 /* Log a capture, award its points and replace the target, returning the updated target list.
-   A repeated capture gives no points and sets alreadyCaptured. Failures return a readable error. */
+   A repeated capture gives no points and sets alreadyCaptured. */
 export async function performCapture(conventionId, hunterId, targetId) {
   // 1. Log the capture. The unique index on captures refuses duplicates, also from a second tab or device
   const insertError = await insertCapture(conventionId, hunterId, targetId);
@@ -286,7 +292,7 @@ export async function performCapture(conventionId, hunterId, targetId) {
 
   if (insertError && !alreadyCaptured) {
     console.error("[performCapture] Could not insert capture:", insertError);
-    return { error: "Your capture could not be saved. Please try again." };
+    return { error: insertError };
   }
 
   // 2. Award the points first: a retry is refused as a duplicate, so they can't be added later

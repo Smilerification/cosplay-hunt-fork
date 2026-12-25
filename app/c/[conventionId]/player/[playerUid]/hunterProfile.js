@@ -113,7 +113,7 @@ export default function HunterPage({ convention, hunter, targets }) {
     return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   };
 
-  // Saves the capture and updates the page. Returns an error message, or null on success
+  // Saves the capture and updates the page. Returns "success", "duplicate" or "failed"
   async function handleCapture(conventionId, hunterId, targetId) {
     const { targets, score, alreadyCaptured, error } = await performCapture(
       conventionId,
@@ -121,14 +121,14 @@ export default function HunterPage({ convention, hunter, targets }) {
       targetId
     );
 
-    if (error) return error;
+    if (error) return "failed";
 
     setCapturedIds((prev) => new Set(prev).add(targetId));
     setScore(score);
     // Overwrite local UI state with exact DB target order
     setCurrentTargets(targets);
 
-    return alreadyCaptured ? "You already captured this Hunter." : null;
+    return alreadyCaptured ? "duplicate" : "success";
   }
 
   useEffect(() => {
