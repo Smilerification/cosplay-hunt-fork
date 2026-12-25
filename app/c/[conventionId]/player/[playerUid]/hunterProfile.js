@@ -3,8 +3,7 @@
 import { useState, useEffect } from "react";
 import { RefreshCcw } from "lucide-react";
 import { NR_TARGETS, REFRESH_COOLDOWN_MILLISECONDS, REFRESH_COOLDOWN_MINUTES } from "@/lib/constants";
-import { performCapture, requestFreshTargetAssignment } from "@/app/actions/target";
-import { updatePlayerLastRefresh } from "@/app/actions/player";
+import { performCapture, refreshTargets } from "@/app/actions/target";
 
 // UI Components & Cards
 import { MissionBar } from "./MissionBar";
@@ -17,6 +16,7 @@ import { CaptureModal } from "./components/modals/CaptureModal";
 import { HunterProfileContent } from "./components/modals/HunterProfileModal";
 import { NoCharFoundModal } from "./components/modals/NoCharFoundModal";
 import ConfirmationModal from "@/lib/modals/ConfirmationModal";
+import { ErrorBubble } from "@/lib/ui/ErrorBubble";
 
 import { useRouter } from "next/navigation";
 import { approvalStatuses } from "@/lib/constants";
@@ -37,6 +37,7 @@ export default function HunterPage({ convention, hunter, targets }) {
   const [showNoCharFoundModal, setShowNoCharFoundModal] = useState(false);
   const [refreshAll, setRefreshAll] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
   const [hunterPhotoUrl, setHunterPhotoUrl] = useState(
     convention?.id && hunter?.app_uid
       ? `/c/${convention.id}/player/${hunter.app_uid}/photo`
@@ -61,7 +62,7 @@ export default function HunterPage({ convention, hunter, targets }) {
     setIsInvisible(Boolean(hunter?.invisible));
   }, [hunter?.invisible]);
 
-  // Track the last refresh timestamp locally so UI updates immediately
+  // Last refresh according to the server, which enforces the cooldown
   const [lastRefreshTime, setLastRefreshTime] = useState(
     hunter?.last_refresh ? new Date(hunter.last_refresh).getTime() : null
   );
@@ -131,54 +132,25 @@ export default function HunterPage({ convention, hunter, targets }) {
     return alreadyCaptured ? "duplicate" : "success";
   }
 
-  useEffect(() => {
-    // Only start a timer if there is remaining cooldown time
-    if (timeLeftSeconds <= 0) return;
-
-    const interval = setInterval(() => {
-      setTimeLeftSeconds((prevTime) => {
-        if (prevTime <= 1) {
-          clearInterval(interval);
-          return 0; // Hits 0 and triggers automatic switch back to "Request new targets"
-        }
-        return prevTime - 1;
-      });
-    }, 1000);
-
-    // Clean up timer on unmount or state change
-    return () => clearInterval(interval);
-  }, [timeLeftSeconds]);
-
   async function handleTargetRefresh(conventionId, hunterId) {
-    // Generate a short unique ID for this invocation to trace parallel or rapid consecutive calls
-    const requestId = Math.random().toString(36).substring(2, 8);
-
-    // Reset UI State
     setIsRefreshing(true);
     setRefreshAll(null);
-    setCurrentTargets([]);
-
-    const nowMs = Date.now();
-    setLastRefreshTime(nowMs);
+    setRefreshError("");
 
     try {
-      const newTargets = await requestFreshTargetAssignment(conventionId, hunterId);
-      const nowIso = new Date().toISOString();
+      const result = await refreshTargets(conventionId, hunterId);
 
-      // Secondary non-blocking operation: Sync timestamp to backend
-      try {
-        await updatePlayerLastRefresh(hunterId, nowIso);
-      } catch (err) {
-        console.error("%c[API] Post-resolve updatePlayerLastRefresh failed:", "color: #ef4444; font-weight: bold;", err);
-        console.error("%c[API] Error context:", "color: #f87171;", { hunterId, nowIso, requestId });
+      // Also when refused, so the countdown shows the time that is really left
+      setLastRefreshTime(new Date(result.lastRefresh).getTime());
+
+      if (result.ok) {
+        setCurrentTargets(result.targets);
+      } else {
+        setRefreshError(result.error);
       }
-
-      // Set final targets in state
-      setCurrentTargets(newTargets);
-
     } catch (error) {
-      console.error("%c[Handler] Error during target refresh:", "color: #ef4444; font-weight: bold;", error);
-      console.error("%c[Handler] Failed with params:", "color: #f87171;", { conventionId, hunterId, requestId });
+      console.error("[handleTargetRefresh] Refresh failed:", error);
+      setRefreshError("Something went wrong, please try again.");
     } finally {
       setIsRefreshing(false);
     }
@@ -221,6 +193,7 @@ export default function HunterPage({ convention, hunter, targets }) {
     : null;
 
   const isCooldownActive = timeLeftSeconds > 0;
+  const isRefreshDisabled = isCooldownActive || isRefreshing;
   const currentInfoTarget = currentTargets.find((t) => t?.app_uid === infoTargetId);
 
   if (!hunter) {
@@ -281,19 +254,21 @@ export default function HunterPage({ convention, hunter, targets }) {
 
         <button
           onClick={() => {
-            if (!isCooldownActive) {
+            if (!isRefreshDisabled) {
               setRefreshAll(true);
             }
           }}
-          disabled={isCooldownActive}
-          className={`flex w-[70%] mx-auto items-center justify-center gap-3 rounded-xl border py-3 font-body text-[14.5px] font-semibold transition-all ${isCooldownActive
+          disabled={isRefreshDisabled}
+          className={`flex w-[70%] mx-auto items-center justify-center gap-3 rounded-xl border py-3 font-body text-[14.5px] font-semibold transition-all ${isRefreshDisabled
             ? "border-subtle/30 bg-ink/50 text-parchment/40 cursor-not-allowed opacity-60"
             : "border-subtle bg-ink text-subtle hover:bg-subtle/10 cursor-pointer"
             }`}
         >
-          <RefreshCcw size={17} strokeWidth={2.25} className={isCooldownActive ? "opacity-40" : ""} />
+          <RefreshCcw size={17} strokeWidth={2.25} className={isRefreshDisabled ? "opacity-40" : ""} />
           {isCooldownActive ? formatCountdown(timeLeftSeconds) : "Request new targets"}
         </button>
+
+        <ErrorBubble message={refreshError} className="mx-4 mt-3" />
       </main>
 
       {infoTargetId && currentInfoTarget && (
