@@ -47,6 +47,11 @@
 }
 
 /* Loading dots: no dots, then one, two and three */
+.loading-dots {
+  /* JetBrains Mono merges "..." into one glyph, so in Firefox all dots appeared at once */
+  font-variant-ligatures: none;
+}
+
 .loading-dots > :nth-child(1) {
   animation: loading-dot-1 0.4s step-end infinite;
 }
