@@ -1,5 +1,5 @@
 -- Run this once in the SQL editor of a NEW Supabase project.
--- Existing projects: run the files in supabase/migrations instead.
+-- Don't run it on an existing project: it resets policies and bucket settings.
 -- It creates the tables, locks them down with row-level security,
 -- and sets up the storage buckets for hunter photos and convention logos.
 

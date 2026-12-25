@@ -21,16 +21,8 @@ Stack: **Next.js (App Router)** + **Supabase** (Postgres, Auth, Storage) +
    first Admin login (email + password). Anyone with a login here is an
    Admin — there's no separate role flag, so only invite people you trust.
 
-### Changing the database later
-
-`schema.sql` is only for new projects. Don't run it on an existing one.
-Every database change goes in two places in the same pull request:
-
-- `supabase/schema.sql`, so new projects get it
-- a new file in `supabase/migrations/`, named
-  `YYYYMMDDHHMMSS_description.sql`, so existing projects can catch up
-
-Run new migration files on the live project in the SQL editor, oldest first.
+`schema.sql` is only for new projects, so don't run it on an existing one.
+If you change something in the live database, change it in `schema.sql` too.
 
 ## 2. Configure the app
 
@@ -73,8 +65,7 @@ lib/
   supabaseServer.js              Server Component Supabase client
   useAdminSession.js             Hook that gates admin pages behind login
 supabase/
-  schema.sql                     Tables, RLS policies, storage buckets (new projects)
-  migrations/                    Changes to run on existing projects
+  schema.sql                     Tables, RLS policies, storage buckets
 ```
 
 ## Notes on the current scope
