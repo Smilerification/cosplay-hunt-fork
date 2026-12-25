@@ -93,10 +93,10 @@ export function EditProfileModal({
         setPreparingPhoto(true);
 
         try {
-            const webpFile = await preparePhotoForUpload(file);
-            setPreparedPhotoFile(webpFile);
+            const photoFile = await preparePhotoForUpload(file);
+            setPreparedPhotoFile(photoFile);
 
-            const blobUrl = URL.createObjectURL(webpFile);
+            const blobUrl = URL.createObjectURL(photoFile);
             setSelectedPhotoUrl(blobUrl);
         } catch (err) {
             e.target.value = "";
@@ -151,7 +151,7 @@ export function EditProfileModal({
 
         const { formData, photoPreviewUrl } = pendingForm;
 
-        // Replace raw file in FormData with the converted WebP File if present
+        // Replace raw file in FormData with the converted File if present
         if (preparedPhotoFile) {
             formData.set("photo", preparedPhotoFile, preparedPhotoFile.name);
         }

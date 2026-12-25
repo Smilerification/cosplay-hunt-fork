@@ -131,7 +131,7 @@ values (
   'hunter-photos',
   true,
   5242880, -- 5 MB (5 * 1024 * 1024)
-  array['image/webp']
+  array['image/webp', 'image/jpeg']
 )
 on conflict (id) do update set
   public = excluded.public,
