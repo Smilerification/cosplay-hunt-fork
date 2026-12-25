@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { createPlayer } from "@/app/actions/player";
 import { MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
 import { Modal } from "@/lib/modals/Modal";
@@ -8,6 +9,7 @@ import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
 import { preparePhotoForUpload } from "@/lib/preparePhotoForUpload";
 
 export default function JoinModal({ convention, onClose }) {
+    const router = useRouter();
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
     const [preparingPhoto, setPreparingPhoto] = useState(false);
@@ -109,7 +111,9 @@ export default function JoinModal({ convention, onClose }) {
         }
 
         if (typeof res.result === "string") {
-            window.location.assign(res.result);
+            // Not window.location.assign: leaving the page here can cut off the
+            // server action's response and flash Next's error screen.
+            router.push(res.result);
             return;
         }
 
