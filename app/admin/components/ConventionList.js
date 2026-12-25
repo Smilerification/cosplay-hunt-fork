@@ -86,7 +86,7 @@ export default function ConventionList({ conventions, fetching, onConventionDele
                     title="Delete Convention?"
                     itemName={conventionToDelete?.name}
                     confirmLabel="Yes, delete"
-                    loadingLabel="Deleting..."
+                    loadingLabel="Deleting"
                     isLoading={deleting}
                     error={error}
                     variant="danger"

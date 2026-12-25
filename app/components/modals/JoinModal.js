@@ -269,7 +269,7 @@ export default function JoinModal({ convention, onClose }) {
                         className="btn-primary disabled:opacity-50"
                         disabled={saving || preparingPhoto}
                     >
-                        {saving ? <>Joining<LoadingDots /></> : preparingPhoto ? "Processing photo…" : "Join The Game"}
+                        {saving ? <>Joining<LoadingDots /></> : preparingPhoto ? <>Processing photo<LoadingDots /></> : "Join The Game"}
                     </button>
                 </div>
             </form>

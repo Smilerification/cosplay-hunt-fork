@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Modal } from "@/lib/modals/Modal";
 import ConfirmationModal from "@/lib/modals/ConfirmationModal";
+import { LoadingDots } from "@/lib/ui/LoadingDots";
 import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
 import { updatePlayer, updatePlayerApproval } from "@/app/actions/player";
 import { InputRow } from "@/lib/visual/InputRow";
@@ -403,7 +404,7 @@ export function EditProfileModal({
                         Cancel
                     </button>
                     <button type="submit" className="btn-primary px-5 py-2.5 text-sm" disabled={saving}>
-                        {saving ? "Saving..." : "Submit changes"}
+                        {saving ? <>Saving<LoadingDots /></> : "Submit changes"}
                     </button>
                 </div>
             </form>
@@ -420,7 +421,7 @@ export function EditProfileModal({
                 title="Confirm Profile Changes"
                 description="Are you sure that you want to change your profile data? Your profile will have to be reapproved by staff."
                 confirmLabel="Yes, I understand"
-                loadingLabel="Saving..."
+                loadingLabel="Saving"
                 variant="primary"
                 isLoading={saving}
                 error={error}
