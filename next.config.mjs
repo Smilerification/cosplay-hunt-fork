@@ -13,7 +13,7 @@ const nextConfig = {
       bodySizeLimit: '50mb', // adjust to whatever max photo size you want to allow
     },
   },
-  allowedDevOrigins: ['192.168.1.214'],
+  allowedDevOrigins: ['192.168.*.*'],
 };
 
 export default nextConfig;
