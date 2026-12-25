@@ -3,19 +3,15 @@
 import { useState } from "react";
 import { approvalStatusLabels } from "@/lib/constants";
 import { formatDateTime } from "@/lib/formatDateTime";
+import { getVersionedPhotoUrl } from "@/lib/getPhotoUrl";
 import { Modal } from "@/lib/modals/Modal";
 import { TargetInfoContent } from "@/app/c/[conventionId]/player/[playerUid]/components/modals/TargetInfoModal";
 
 // Helper to construct full target object with computed photo URL
 function normalizeTarget(item) {
-  const photoUrl =
-    item.convention_id && item.app_uid
-      ? `/c/${item.convention_id}/player/${item.app_uid}/photo`
-      : item.photoUrl || null;
-
   return {
     ...item,
-    photoUrl,
+    photoUrl: getVersionedPhotoUrl(item),
   };
 }
 

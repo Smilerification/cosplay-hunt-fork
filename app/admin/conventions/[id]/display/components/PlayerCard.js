@@ -1,19 +1,13 @@
 "use client";
 
 import Avatar from "@/app/c/[conventionId]/player/[playerUid]/components/ui/Avatar";
+import { getVersionedPhotoUrl } from "@/lib/getPhotoUrl";
 
 function getPlayerPhotoUrl(player, conventionId) {
     // Without a photo URL, the avatar falls back to the player's initials
     if (!player || player.invisible) return null;
 
-    const uid = player.app_uid || player.uid;
-    const cId = conventionId || player.convention_id;
-
-    if (cId && uid) {
-        return `/c/${cId}/player/${uid}/photo`;
-    }
-
-    return player.image_url || null;
+    return getVersionedPhotoUrl(player, conventionId);
 }
 
 export function PlayerPhoto({ player, conventionId }) {

@@ -119,7 +119,8 @@ export async function createPlayerPhoto(playerUid, photo) {
         }
 
         // Normalize path and MIME type server-side instead of trusting client inputs
-        const photoPath = `${playerUid}.${format.extension}`;
+        // Every upload gets its own path, so a replaced photo is never served from cache
+        const photoPath = `${playerUid}-${Date.now()}.${format.extension}`;
 
         const { data: uploadData, error: uploadError } = await supabase.storage
             .from("hunter-photos")
