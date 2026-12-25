@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createPlayer } from "@/app/actions/player";
 import { MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
 import { Modal } from "@/lib/modals/Modal";
+import { LoadingDots } from "@/lib/ui/LoadingDots";
 import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
 import { preparePhotoForUpload } from "@/lib/preparePhotoForUpload";
 
@@ -268,7 +269,7 @@ export default function JoinModal({ convention, onClose }) {
                         className="btn-primary disabled:opacity-50"
                         disabled={saving || preparingPhoto}
                     >
-                        {saving ? "Joining…" : preparingPhoto ? "Processing photo…" : "Join The Game"}
+                        {saving ? <>Joining<LoadingDots /></> : preparingPhoto ? "Processing photo…" : "Join The Game"}
                     </button>
                 </div>
             </form>
