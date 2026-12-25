@@ -15,66 +15,42 @@ function getPlayerPhotoUrl(player, conventionId) {
     return player.image_url || null;
 }
 
-export default function PlayerCard({ player, conventionId, align = "left" }) {
-    if (!player) return <div className="w-full" />;
+export function PlayerPhoto({ player, conventionId }) {
+    return (
+        <div className="aspect-[10/13] h-full shrink-0">
+            {player && (
+                <Avatar
+                    src={getPlayerPhotoUrl(player, conventionId)}
+                    name={player.name}
+                    className="h-full w-full rounded-xl"
+                />
+            )}
+        </div>
+    );
+}
 
-    const isInvisible = Boolean(player.invisible);
-    const photoUrl = getPlayerPhotoUrl(player, conventionId);
-    const isTarget = align === "right";
+// Single-line name and character, cut off with "…" at 3/4 of the available width.
+export function PlayerName({ player, align = "left" }) {
+    // Keep the slot so the text in the middle of the card stays centred
+    if (!player) return <div />;
 
-    const avatarStyle = {
-        height: "clamp(110px, 19vh, 230px)",
-        aspectRatio: "9 / 16",
-    };
-
-    const textBlock = (
+    return (
         <div
-            className={`flex min-w-0 flex-1 flex-col justify-center ${isTarget ? "items-start text-right" : "items-end text-left"
-                }`}
+            className={`max-w-[75%] ${align === "right" ? "self-end text-right" : "self-start"}`}
         >
-            <span
-                className="w-full break-words font-extrabold leading-tight text-parchment"
-                style={{ fontSize: "clamp(1.35rem, 1.9vw, 2.4rem)" }}
+            <p
+                className="truncate text-[min(1.9vw,3.4vh)] font-extrabold leading-tight text-parchment"
                 title={player.name}
             >
                 {player.name}
-            </span>
-            {!isInvisible && player.character && (
-                <span
-                    className="mt-0.5 w-full break-words font-medium leading-tight text-parchment/65"
-                    style={{ fontSize: "clamp(1rem, 1.35vw, 1.7rem)" }}
-                    title={`as ${player.character}`}
+            </p>
+            {!player.invisible && player.character && (
+                <p
+                    className="truncate font-mono text-[min(1.25vw,2.2vh)] font-bold leading-tight text-amber-500/80"
+                    title={player.character}
                 >
-                    as {player.character}
-                </span>
-            )}
-        </div>
-
-    );
-
-    const avatarBlock = (
-        <div className="shrink-0" style={avatarStyle}>
-            <Avatar
-                src={photoUrl}
-                name={player.name}
-                isInvisible={isInvisible}
-                className="h-full w-full rounded-xl object-cover"
-            />
-        </div>
-    );
-
-    return (
-        <div className="flex min-w-0 w-full items-center gap-4">
-            {isTarget ? (
-                <>
-                    {textBlock}
-                    {avatarBlock}
-                </>
-            ) : (
-                <>
-                    {avatarBlock}
-                    {textBlock}
-                </>
+                    {player.character}
+                </p>
             )}
         </div>
     );

@@ -13,15 +13,18 @@ export default function LeaderBoard({
     return <p className={`text-parchment/50 ${textSize}`}>No cosplay entries logged yet.</p>;
   }
 
+  // Reserve room for the widest rank ("10.") so every name starts at the same x.
+  const rankWidth = `${String(totalRows).length + 1}ch`;
+
   const rows = Array.from({ length: totalRows }, (_, index) => {
     return leaderBoard[index] || null;
   });
 
   return (
     <ul
-      className={`card-shell bg-parchment/5 p-4 ${isDisplay
-        ? "flex h-full min-h-0 w-full flex-col justify-between gap-1 overflow-hidden"
-        : "max-h-96 space-y-2.5 overflow-y-auto"
+      className={`card-shell bg-parchment/5 ${isDisplay
+        ? "flex h-full min-h-0 w-full flex-col justify-between overflow-hidden px-4 py-[1.3vh]"
+        : "max-h-96 p-4 space-y-2.5 overflow-y-auto"
         }`}
     >
       {rows.map((entry, index) => {
@@ -37,9 +40,16 @@ export default function LeaderBoard({
               : ""
               }`}
           >
-            {/* Rank & Name as Character */}
+            {/* Rank */}
+            <span
+              className="shrink-0 text-right font-mono font-bold text-flare"
+              style={{ width: rankWidth }}
+            >
+              {rank}.
+            </span>
+
+            {/* Name as Character */}
             <span className="min-w-0 truncate font-mono">
-              <span className="font-bold text-flare">{rank}.</span>{" "}
               {entry ? (
                 <>
                   <strong className="font-extrabold">{entry.name}</strong>{" "}

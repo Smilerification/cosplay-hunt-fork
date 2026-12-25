@@ -36,18 +36,18 @@ export default function JoinModal({ convention, onClose }) {
 
         setPreparingPhoto(true);
         try {
-            const webpFile = await preparePhotoForUpload(rawFile);
+            const photoFile = await preparePhotoForUpload(rawFile);
 
-            if (webpFile.size > MAX_PHOTO_BYTES) {
+            if (photoFile.size > MAX_PHOTO_BYTES) {
                 e.target.value = "";
                 updateForm("photo", null);
                 setError(
-                    `Your photo is too large (${(webpFile.size / (1024 * 1024)).toFixed(1)} MB) and exceeds the maximum size (${MAX_PHOTO_MB} MB). Please upload a smaller photo.`
+                    `Your photo is too large (${(photoFile.size / (1024 * 1024)).toFixed(1)} MB) and exceeds the maximum size (${MAX_PHOTO_MB} MB). Please upload a smaller photo.`
                 );
                 return;
             }
 
-            updateForm("photo", webpFile);
+            updateForm("photo", photoFile);
         } catch (err) {
             e.target.value = "";
             updateForm("photo", null);

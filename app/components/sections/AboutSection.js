@@ -40,7 +40,7 @@ export default function AboutSection({ conventionName }) {
                         </p>
                         <ul className="list-disc pl-5 space-y-2">
                             <li>
-                                <strong>Respect other Hunters:</strong> Always be polite and respectful to other Hunters. If someone does not want to participate, respect their decision.
+                                <strong>Respect other Hunters:</strong> Always be polite and respectful to other Hunters.
                             </li>
                             <li>
                                 <strong>Cosplay is not consent:</strong> Please do not touch or harass other Hunters. Always ask for permission before taking photos.
