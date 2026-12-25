@@ -44,28 +44,23 @@ function throwOnError(error, message) {
   throw new Error(message);
 }
 
-/* Get the UID of a random fellow hunter, or undefined if there are no targets left */
-export async function getNewTarget(conventionId, hunterId, currentTargets) {
-  // TODO: Implement query that only considers records that are:
-  // * not already in the logged captures
-  // * not already in the target list of the current hunter
-  const capturedTargets = await getHunterCaptureIds(conventionId, hunterId);
-  const forbiddenTargets = currentTargets.concat(capturedTargets);
+/* Get the UIDs of all fellow hunters that can be a target and aren't captured yet */
+async function loadPossibleTargets(conventionId, hunterId) {
+  const [capturedTargets, { data: candidates, error }] = await Promise.all([
+    getHunterCaptureIds(conventionId, hunterId),
+    supabase
+      .from("players")
+      .select("app_uid")
+      .eq("convention_id", conventionId)
+      .eq("invisible", false)
+      .eq("approved", approvalStatuses.APPROVED)
+      .neq("app_uid", hunterId),
+  ]);
 
-  /* Select all hunters not equal to the requesting hunter */
-  const { data: candidates, error } = await supabase
-    .from("players")
-    .select("app_uid")
-    .eq("convention_id", conventionId)
-    .eq("invisible", false)
-    .eq("approved", approvalStatuses.APPROVED)
-    .notIn("app_uid", forbiddenTargets)
-    .neq("app_uid", hunterId);
+  throwOnError(error, "Could not load possible targets");
 
-  throwOnError(error, "Could not find a new target");
-
-  const index = Math.floor(Math.random() * candidates.length);
-  return candidates[index]?.app_uid;
+  const captured = new Set(capturedTargets);
+  return candidates.map((player) => player.app_uid).filter((id) => !captured.has(id));
 }
 
 /* Get the hunters current target list */
@@ -93,14 +88,15 @@ async function saveTargetIds(conventionId, hunterId, targetIds) {
   throwOnError(error, "Could not save the target list");
 }
 
-/* Returns the list with its open slots filled, as far as there are targets left */
-async function addNewTargets(conventionId, hunterId, targetIds) {
+/* Returns the list with its open slots filled at random, as far as there are possible targets left.
+   Picks all new targets at once: one by one takes several queries per target, which made joining slow */
+function addNewTargets(targetIds, possibleTargets) {
   const filled = [...targetIds];
+  const available = possibleTargets.filter((id) => !filled.includes(id));
 
-  while (filled.length < NR_TARGETS) {
-    const newTarget = await getNewTarget(conventionId, hunterId, filled);
-    if (!newTarget) break;
-    filled.push(newTarget);
+  while (filled.length < NR_TARGETS && available.length > 0) {
+    const index = Math.floor(Math.random() * available.length);
+    filled.push(...available.splice(index, 1));
   }
 
   return filled;
@@ -109,8 +105,11 @@ async function addNewTargets(conventionId, hunterId, targetIds) {
 /* Fill the open slots in the hunter's target list. Never removes targets, so it needs no cooldown.
    Returns the updated targets and how many were added */
 export async function fillTargetList(conventionId, hunterId) {
-  const currentTargets = await getHunterTargetIds(conventionId, hunterId);
-  const newTargets = await addNewTargets(conventionId, hunterId, currentTargets);
+  const [currentTargets, possibleTargets] = await Promise.all([
+    getHunterTargetIds(conventionId, hunterId),
+    loadPossibleTargets(conventionId, hunterId),
+  ]);
+  const newTargets = addNewTargets(currentTargets, possibleTargets);
   const added = newTargets.length - currentTargets.length;
 
   if (added > 0) {
@@ -143,7 +142,8 @@ export async function refreshTargets(conventionId, hunterId) {
   }
 
   try {
-    await saveTargetIds(conventionId, hunterId, await addNewTargets(conventionId, hunterId, []));
+    const possibleTargets = await loadPossibleTargets(conventionId, hunterId);
+    await saveTargetIds(conventionId, hunterId, addNewTargets([], possibleTargets));
   } catch (err) {
     // The old list is still in place, so let the hunter try again right away
     await cancelCooldown(conventionId, hunterId);
@@ -325,7 +325,7 @@ async function replaceCapturedTarget(conventionId, hunterId, targetId) {
   let newTargets = currentTargets.filter((id) => id !== targetId);
 
   try {
-    newTargets = await addNewTargets(conventionId, hunterId, newTargets);
+    newTargets = addNewTargets(newTargets, await loadPossibleTargets(conventionId, hunterId));
   } catch {
     // Already logged. The slot stays open, so the hunter can request a new target later
   }
