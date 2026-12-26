@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import CosplayHunt from "./CosplayHunt";
 import { getCurrentConvention } from "./actions/convention";
-import { loadPlayerFromUid } from "./actions/player";
+import { loadPlayerFromUid } from "@/lib/playerData";
 import { readHunterSession } from "@/lib/hunterSession";
 
 export default async function Page() {

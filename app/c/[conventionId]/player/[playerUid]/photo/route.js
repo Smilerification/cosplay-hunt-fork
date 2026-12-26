@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabaseServer";
-import { loadPlayerFromUid } from "@/app/actions/player";
+import { loadPlayerFromUid } from "@/lib/playerData";
 import { readHunterSession } from "@/lib/hunterSession";
 import { isAdminRequest } from "@/lib/adminSession";
 

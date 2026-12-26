@@ -6,7 +6,7 @@ import { CenteredModal } from "@/lib/modals/CenteredModal";
 import ConfirmationModal from "@/lib/modals/ConfirmationModal";
 import { LoadingDots } from "@/lib/ui/LoadingDots";
 import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
-import { updatePlayer, updatePlayerApproval } from "@/app/actions/player";
+import { updatePlayer } from "@/app/actions/player";
 import { InputRow } from "@/lib/visual/InputRow";
 import Avatar from "../ui/Avatar";
 import { PhotoModal } from "./PhotoModal";
@@ -166,45 +166,27 @@ export function EditProfileModal({
             extraArgs: [playerUid],
             formData,
             onSuccess: async (updatedPlayer) => {
-                let approvalData = null;
-
-                if (playerUid) {
-                    const res = await updatePlayerApproval(
-                        playerUid,
-                        approvalStatuses.PENDING
-                    );
-                    approvalData = res?.[0] ?? null;
-                }
-
+                // updatePlayer also puts the profile back to pending
                 const nextInvisible =
-                    typeof approvalData?.invisible === "boolean"
-                        ? approvalData.invisible
-                        : typeof updatedPlayer?.invisible === "boolean"
-                            ? updatedPlayer.invisible
-                            : formData.get("invisible") === "on";
+                    typeof updatedPlayer?.invisible === "boolean"
+                        ? updatedPlayer.invisible
+                        : formData.get("invisible") === "on";
 
                 const nextApproved =
-                    approvalData?.approved ??
-                    updatedPlayer?.approved ??
-                    approvalStatuses.PENDING;
+                    updatedPlayer?.approved ?? approvalStatuses.PENDING;
 
-                const nextRejectReason =
-                    approvalData && "reject_reason" in approvalData
-                        ? approvalData.reject_reason
-                        : null;
+                const nextRejectReason = updatedPlayer?.reject_reason ?? null;
 
                 const nextHunter = updatedPlayer
                     ? {
                         ...currentHunter,
                         ...updatedPlayer,
-                        ...approvalData,
                         approved: nextApproved,
                         reject_reason: nextRejectReason,
                         invisible: nextInvisible,
                     }
                     : {
                         ...currentHunter,
-                        ...(approvalData || {}),
                         name: formData.get("name") ?? currentHunter?.name,
                         contact: formData.get("contact") ?? currentHunter?.contact,
                         description: formData.get("description") ?? currentHunter?.description,

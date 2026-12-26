@@ -9,10 +9,13 @@ import {
 } from "@/lib/constants";
 import { getPhotoRoute } from "@/lib/getPhotoUrl";
 import { supabase } from "@/lib/supabaseServer";
+import { requireAdmin } from "@/lib/requireAdmin";
 import { stringFromTargetList, targetListFromString } from "@/lib/targetList";
 
 // Load capture data
 export async function loadCaptures(conventionId) {
+  await requireAdmin();
+
   const { data: captures, error } = await supabase
     .from("captures")
     .select("*")
@@ -23,19 +26,6 @@ export async function loadCaptures(conventionId) {
   }
 
   return captures;
-}
-
-// Remove capture data
-export async function removeCaptures(conventionId) {
-  const { error } = await supabase
-    .from("captures")
-    .delete()
-    .eq("convention_id", conventionId);
-
-  if (error) {
-    console.error("Failed to delete captures:", error.message);
-  }
-  return error
 }
 
 // Log a failed query and stop, so it can't pass for an empty result or a successful save
@@ -231,16 +221,6 @@ export async function getTargetInformation(targetId, conventionId) {
     targetId,
     "app_uid, character, series, description, name"
   );
-}
-
-// ----------------------------------------------------
-// ADMIN ACCESS (Full Data)
-// ----------------------------------------------------
-export async function getAdminPlayerProfile(conventionId, playerId) {
-  // MUST verify admin session / permissions here before returning sensitive data
-  // e.g., await assertAdmin(conventionId);
-
-  return fetchPlayerRecord(conventionId, playerId, "*");
 }
 
 export async function checkPlayerCode(conventionId, targetId, code) {

@@ -1,8 +1,8 @@
 "use server";
 import { supabase } from "@/lib/supabaseServer";
 import { randomUUID } from "crypto";
-import { removeCaptures } from "./target";
-import { removePlayers } from "./player";
+import { removeCaptures, removePlayers } from "@/lib/playerData";
+import { requireAdmin } from "@/lib/requireAdmin";
 import { zonedDateTimeToUtcIso } from "@/lib/convertTime";
 import { getTrimmedString, isNonEmptyFile } from "@/lib/formFields";
 import { logDbError } from "@/lib/logDbError";
@@ -23,6 +23,8 @@ function readConventionFields(formData) {
 // Create convention data
 export async function createConvention(formData) {
   try {
+    await requireAdmin();
+
     const conventionFields = readConventionFields(formData);
 
     if (!conventionFields.start_date || !conventionFields.end_date) {
@@ -85,6 +87,8 @@ async function createConventionLogo(conventionId, logo) {
 // Update convention data
 export async function updateConvention(conventionId, formData) {
   try {
+    await requireAdmin();
+
     const updates = readConventionFields(formData);
 
     const logoPath = await updateConventionLogo(conventionId, formData.get("logo"));
@@ -109,7 +113,7 @@ export async function updateConvention(conventionId, formData) {
   }
 }
 
-export async function updateConventionLogo(conventionId, logo) {
+async function updateConventionLogo(conventionId, logo) {
   try {
     if (!conventionId) {
       throw new Error("Convention ID is required.");
@@ -127,7 +131,7 @@ export async function updateConventionLogo(conventionId, logo) {
 
     // 2. Delete the existing logo first if one exists
     if (existingConvention.logo_url) {
-      const deleteError = await removeConventionLogo(conventionId);
+      const deleteError = await deleteConventionLogo(conventionId);
       if (deleteError) {
         console.error(`❌ [updateConventionLogo] Failed deleting old logo:`, deleteError);
         throw new Error("Could not delete existing convention logo.");
@@ -155,6 +159,11 @@ export async function updateConventionLogo(conventionId, logo) {
 
 // Remove convention data
 export async function removeConventionLogo(conventionId) {
+  await requireAdmin();
+  return deleteConventionLogo(conventionId);
+}
+
+async function deleteConventionLogo(conventionId) {
   try {
     const convention = await loadConvention(conventionId);
 
@@ -178,9 +187,11 @@ export async function removeConventionLogo(conventionId) {
 }
 
 export async function removeConvention(conventionId) {
+  await requireAdmin();
+
   try {
     // 0. Remove convention logo from storage first
-    await removeConventionLogo(conventionId);
+    await deleteConventionLogo(conventionId);
 
     // 1. Delete related captures first (foreign key dependency)
     const capturesError = await removeCaptures(conventionId);
@@ -210,7 +221,7 @@ export async function removeConvention(conventionId) {
   }
 }
 
-export async function removeConventionLogoPath(conventionId) {
+async function removeConventionLogoPath(conventionId) {
   const { data, error } = await supabase
     .from("conventions")
     .update({ logo_url: null })
@@ -224,7 +235,7 @@ export async function removeConventionLogoPath(conventionId) {
   return data;
 }
 
-// Load convention data
+// Load convention data. Conventions are public, so these need no login
 export async function loadConventions() {
   const { data, error } = await supabase
     .from("conventions")
