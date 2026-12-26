@@ -98,7 +98,7 @@ values (
   'hunter-photos',
   'hunter-photos',
   false,
-  5242880, -- 5 MB (5 * 1024 * 1024)
+  4194304, -- 4 MB (4 * 1024 * 1024), same as MAX_PHOTO_MB in lib/constants.js
   array['image/webp', 'image/jpeg']
 )
 on conflict (id) do update set

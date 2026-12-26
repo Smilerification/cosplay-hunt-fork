@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createPlayer } from "@/app/actions/player";
-import { MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
 import { Modal } from "@/components/modals/Modal";
 import { LoadingDots } from "@/components/ui/LoadingDots";
 import { FormField } from "@/components/ui/FormField";
@@ -42,15 +41,6 @@ export default function JoinModal({ convention, onClose }) {
         try {
             const photoFile = await preparePhotoForUpload(rawFile);
 
-            if (photoFile.size > MAX_PHOTO_BYTES) {
-                e.target.value = "";
-                updateForm("photo", null);
-                setError(
-                    `Your photo is too large (${(photoFile.size / (1024 * 1024)).toFixed(1)} MB) and exceeds the maximum size (${MAX_PHOTO_MB} MB). Please upload a smaller photo.`
-                );
-                return;
-            }
-
             updateForm("photo", photoFile);
         } catch (err) {
             e.target.value = "";
@@ -72,13 +62,6 @@ export default function JoinModal({ convention, onClose }) {
 
         if (!form.invisible && !form.photo) {
             setError("Please upload a photo, or mark yourself as invisible.");
-            return;
-        }
-
-        if (!form.invisible && form.photo && form.photo.size > MAX_PHOTO_BYTES) {
-            setError(
-                `Your photo is too large (${(form.photo.size / (1024 * 1024)).toFixed(1)} MB) and exceeds the maximum size (${MAX_PHOTO_MB} MB). Please upload a smaller photo.`
-            );
             return;
         }
 

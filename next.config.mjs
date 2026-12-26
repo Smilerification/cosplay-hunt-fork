@@ -10,7 +10,7 @@ const nextConfig = {
   },
   experimental: {
     serverActions: {
-      bodySizeLimit: '6mb', // just above MAX_PHOTO_MB (lib/constants.js), to leave room for the other form fields
+      bodySizeLimit: '4.5mb', // same as Vercel's own limit. Keep MAX_PHOTO_MB (lib/constants.js) below it
     },
   },
   allowedDevOrigins: ['192.168.*.*'],
