@@ -8,8 +8,8 @@ Admins create conventions, approve players, and can show a leaderboard with the
 latest captures on a big screen.
 
 Built with **Next.js (App Router)**, **Supabase** (Postgres, Auth, Storage) and
-**Tailwind CSS**, and deployed to **Cloudflare Workers** with
-[OpenNext](https://opennext.js.org/cloudflare).
+**Tailwind CSS**. We host it on **Vercel**, but it can run on any host that
+supports Next.js.
 
 ## How the game works
 
@@ -63,23 +63,27 @@ Go to `http://localhost:3000/admin` first, sign in and create a convention.
 The public site at `http://localhost:3000` shows the current or next
 convention, and stays empty without one.
 
-## 4. Deploy to Cloudflare
+## 4. Deploy
 
-The Worker is configured in `wrangler.jsonc`. To deploy your own copy, change
-`name` there, and `service` under `services` to the same name.
-
-```bash
-npx wrangler login
-npm run preview   # optional: try the Cloudflare build locally
-npm run deploy
-```
-
-The build copies the values from `.env.local` into the Worker, including the
-secret ones. So make sure they are the right ones for the live site, and never
-share the `.open-next` build folder.
+Every host needs the four environment variables from `.env.example`. Set them
+before building, as the `NEXT_PUBLIC_` ones are built into the site.
 
 The big-screen display shows the address and QR code of the live site. For your
 own copy, change them in `HowToPlaySection.js`.
+
+### Vercel
+
+Import the GitHub repo into [Vercel](https://vercel.com/new), add the
+environment variables in the project settings, and deploy.
+
+### Other hosts
+
+- **Your own server:** run `npm run build`, then `npm start`.
+- **Cloudflare Workers:** `wrangler.jsonc` and `open-next.config.ts` are set up
+  for this. Change `name` in `wrangler.jsonc`, and `service` under `services` to
+  the same name. Then run `npx wrangler login` and `npm run deploy`. This copies
+  the values from `.env.local` into the Worker, including the secret ones, so
+  never share the `.open-next` build folder.
 
 ## How it's organized
 
