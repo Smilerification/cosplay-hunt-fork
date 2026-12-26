@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Eyebrow } from "../ui/Eyebrow";
-import Avatar from "../ui/Avatar";
-import { CenteredModal } from "@/lib/modals/CenteredModal";
-import { ErrorBubble } from "@/lib/ui/ErrorBubble";
+import { Eyebrow } from "@/components/ui/Eyebrow";
+import Avatar from "@/components/ui/Avatar";
+import { CenteredModal } from "@/components/modals/CenteredModal";
+import { ErrorBubble } from "@/components/ui/ErrorBubble";
 import { updatePlayerVisibility } from "@/app/actions/player";
-import { DetailRow } from "../ui/DetailedRow";
-import ConfirmationModal from "@/lib/modals/ConfirmationModal";
+import { DetailRow } from "@/components/ui/DetailRow";
+import ConfirmationModal from "@/components/modals/ConfirmationModal";
 import { EditProfileModal } from "./EditProfileModal";
 import { approvalStatuses } from "@/lib/constants";
-import { formatPlayerCode } from "@/lib/formatPlayerCode";
+import { formatPlayerCode } from "@/lib/format/formatPlayerCode";
 
 export function HunterProfileContent({
     hunter,

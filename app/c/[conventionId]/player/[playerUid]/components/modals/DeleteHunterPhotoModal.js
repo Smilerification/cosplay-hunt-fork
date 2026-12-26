@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import ConfirmationModal from "@/lib/modals/ConfirmationModal";
+import ConfirmationModal from "@/components/modals/ConfirmationModal";
 import { updatePlayerVisibility, removePlayerPhotoFromUid } from "@/app/actions/player";
 
 export function DeleteHunterPhotoModal({

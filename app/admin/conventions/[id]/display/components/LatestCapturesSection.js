@@ -1,7 +1,7 @@
 "use client";
 
 import { PlayerName, PlayerPhoto } from "./PlayerCard";
-import { formatTimeHHMMSS } from "@/lib/formatDateTime";
+import { formatTimeHHMMSS } from "@/lib/format/formatDateTime";
 
 export default function LatestCapturesSection({
     currentHunters,

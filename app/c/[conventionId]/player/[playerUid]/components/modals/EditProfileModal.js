@@ -2,39 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { CenteredModal } from "@/lib/modals/CenteredModal";
-import ConfirmationModal from "@/lib/modals/ConfirmationModal";
-import { LoadingDots } from "@/lib/ui/LoadingDots";
-import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
+import { CenteredModal } from "@/components/modals/CenteredModal";
+import ConfirmationModal from "@/components/modals/ConfirmationModal";
+import { LoadingDots } from "@/components/ui/LoadingDots";
+import { FormSubmission } from "@/lib/forms/FormSubmission";
 import { updatePlayer } from "@/app/actions/player";
-import { InputRow } from "@/lib/visual/InputRow";
-import Avatar from "../ui/Avatar";
+import { InputRow } from "@/components/ui/InputRow";
+import Avatar from "@/components/ui/Avatar";
 import { PhotoModal } from "./PhotoModal";
 import { DeleteHunterPhotoModal } from "./DeleteHunterPhotoModal";
 import { approvalStatuses } from "@/lib/constants";
-import { isNonEmptyFile } from "@/lib/formFields";
-import { preparePhotoForUpload } from "@/lib/preparePhotoForUpload";
-
-function withCacheBust(url, version) {
-    if (!url || url.startsWith("blob:") || url.startsWith("data:")) {
-        return url;
-    }
-    const separator = url.includes("?") ? "&" : "?";
-    return `${url}${separator}v=${version}`;
-}
-
-function stripCacheBust(url) {
-    if (!url || url.startsWith("blob:") || url.startsWith("data:")) {
-        return url;
-    }
-    return url
-        .replace(/([?&])v=\d+(&|$)/, (_, prefix, suffix) => {
-            if (prefix === "?" && suffix === "&") return "?";
-            if (prefix === "&") return suffix;
-            return "";
-        })
-        .replace(/\?$/, "");
-}
+import { isNonEmptyFile } from "@/lib/forms/formFields";
+import { stripCacheBust, withCacheBust } from "@/lib/photos/photoUrls";
+import { preparePhotoForUpload } from "@/lib/photos/preparePhotoForUpload";
 
 export function EditProfileModal({
     hunter,

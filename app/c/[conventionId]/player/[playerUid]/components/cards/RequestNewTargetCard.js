@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { fillTargetList } from "@/app/actions/target";
-import { LoadingDots } from "@/lib/ui/LoadingDots";
+import { LoadingDots } from "@/components/ui/LoadingDots";
 
 export function RequestNewTargetCard({ conventionId, hunterId, onNewTargets, onNoCharFound }) {
   const [status, setStatus] = useState("idle"); // idle | loading | error

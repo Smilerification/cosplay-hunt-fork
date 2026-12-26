@@ -6,7 +6,7 @@ import {
     formatTextDate,
     formatCompactTime,
     getCountdownParts,
-} from "@/lib/formatDateTime";
+} from "@/lib/format/formatDateTime";
 
 export default function HeroSection({ convention, hunter, serverNow, onJoinClick, onOpenRecoveryModal }) {
     const [imgError, setImgError] = useState(false);

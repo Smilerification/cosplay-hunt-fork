@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { approvalStatusLabels } from "@/lib/constants";
-import { formatDateTime } from "@/lib/formatDateTime";
-import { getVersionedPhotoUrl } from "@/lib/getPhotoUrl";
-import { TargetInfoContent } from "@/app/c/[conventionId]/player/[playerUid]/components/modals/TargetInfoModal";
+import { formatDateTime } from "@/lib/format/formatDateTime";
+import { getVersionedPhotoUrl } from "@/lib/photos/photoUrls";
+import { TargetInfoContent } from "@/components/hunters/TargetInfoModal";
 
 // Helper to construct full target object with computed photo URL
 function normalizeTarget(item) {

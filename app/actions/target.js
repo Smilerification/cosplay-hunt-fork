@@ -1,17 +1,24 @@
 "use server";
 
+import { supabase } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/auth/requireAdmin";
+import { requireHunter } from "@/lib/auth/requireHunter";
 import {
-  approvalStatuses,
   CAPTURE_REWARD,
-  NR_TARGETS,
   REFRESH_COOLDOWN_MILLISECONDS,
   REFRESH_COOLDOWN_MINUTES,
 } from "@/lib/constants";
-import { getPhotoRoute } from "@/lib/getPhotoUrl";
-import { supabase } from "@/lib/supabaseServer";
-import { requireAdmin } from "@/lib/requireAdmin";
-import { requireHunter } from "@/lib/requireHunter";
-import { stringFromTargetList, targetListFromString } from "@/lib/targetList";
+import { insertCapture } from "@/lib/data/captures";
+import { checkPlayerCode, getCurrentScore, incrementScore } from "@/lib/data/players";
+import {
+  addNewTargets,
+  getHunterTargetIds,
+  getTargetProfiles,
+  loadPossibleTargets,
+  replaceCapturedTarget,
+  saveTargetIds,
+} from "@/lib/data/targets";
+import { throwOnError } from "@/lib/errors/dbErrors";
 
 // Load capture data
 export async function loadCaptures(conventionId) {
@@ -27,71 +34,6 @@ export async function loadCaptures(conventionId) {
   }
 
   return captures;
-}
-
-// Log a failed query and stop, so it can't pass for an empty result or a successful save
-function throwOnError(error, message) {
-  if (!error) return;
-  console.error(`${message}:`, error);
-  throw new Error(message);
-}
-
-/* Get the UIDs of all fellow hunters that can be a target and aren't captured yet */
-async function loadPossibleTargets(conventionId, hunterId) {
-  const [capturedTargets, { data: candidates, error }] = await Promise.all([
-    getHunterCaptureIds(conventionId, hunterId),
-    supabase
-      .from("players")
-      .select("app_uid")
-      .eq("convention_id", conventionId)
-      .eq("invisible", false)
-      .eq("approved", approvalStatuses.APPROVED)
-      .neq("app_uid", hunterId),
-  ]);
-
-  throwOnError(error, "Could not load possible targets");
-
-  const captured = new Set(capturedTargets);
-  return candidates.map((player) => player.app_uid).filter((id) => !captured.has(id));
-}
-
-/* Get the hunters current target list */
-async function getHunterTargetIds(conventionId, hunterId) {
-  const { data: hunter, error } = await supabase
-    .from("players")
-    .select("targets")
-    .eq("convention_id", conventionId)
-    .eq("app_uid", hunterId)
-    .maybeSingle();
-
-  throwOnError(error, "Could not load the target list");
-
-  return targetListFromString(hunter?.targets);
-}
-
-/* Save the hunters target list */
-async function saveTargetIds(conventionId, hunterId, targetIds) {
-  const { error } = await supabase
-    .from("players")
-    .update({ targets: stringFromTargetList(targetIds) })
-    .eq("convention_id", conventionId)
-    .eq("app_uid", hunterId);
-
-  throwOnError(error, "Could not save the target list");
-}
-
-/* Returns the list with its open slots filled at random, as far as there are possible targets left.
-   Picks all new targets at once: one by one takes several queries per target, which made joining slow */
-function addNewTargets(targetIds, possibleTargets) {
-  const filled = [...targetIds];
-  const available = possibleTargets.filter((id) => !filled.includes(id));
-
-  while (filled.length < NR_TARGETS && available.length > 0) {
-    const index = Math.floor(Math.random() * available.length);
-    filled.push(...available.splice(index, 1));
-  }
-
-  return filled;
 }
 
 /* Fill the open slots in the hunter's target list. Never removes targets, so it needs no cooldown.
@@ -181,98 +123,6 @@ async function refreshRefused(conventionId, hunterId) {
   };
 }
 
-/* Returns the player-visible data for the targets of a given hunter */
-export async function getTargetProfiles(conventionId, hunterId) {
-  await requireHunter(hunterId, conventionId);
-
-  const targetIds = await getHunterTargetIds(conventionId, hunterId);
-  let ret = (
-    await Promise.all(targetIds.map((id) => getTargetInformation(id, conventionId)))
-  ).filter(Boolean)
-  return ret;
-}
-
-// Internal base fetcher (not exported as a server action)
-async function fetchPlayerRecord(conventionId, playerId, selectFields = "*") {
-  const { data, error } = await supabase
-    .from("players")
-    .select(selectFields)
-    .eq("convention_id", conventionId)
-    .eq("app_uid", playerId)
-    .maybeSingle();
-
-  throwOnError(error, "Could not load the player");
-  if (!data) return null;
-
-  return {
-    ...data,
-    photoUrl: getPhotoRoute(conventionId, data.app_uid),
-  };
-}
-
-// Returns only what a hunter is allowed to know about one of their targets —
-// never the full player row (no code, no contact, no invisible/approved
-// flags, no raw storage key). Photos are exposed as a stable link to
-// /c/[conventionId]/player/[playerUid]/photo, which resolves the actual
-// signed URL server-side, on demand, the first (and only) time it's
-// requested — we never call createSignedUrl ourselves here.
-// ----------------------------------------------------
-// PLAYER ACCESS (Public / Shielded)
-// ----------------------------------------------------
-// Not exported, as it doesn't check whose target this is. Use getTargetProfiles.
-async function getTargetInformation(targetId, conventionId) {
-  return fetchPlayerRecord(
-    conventionId,
-    targetId,
-    "app_uid, character, series, description, name"
-  );
-}
-
-async function checkPlayerCode(conventionId, targetId, code) {
-  const { data: matches, error } = await supabase
-    .from("players")
-    .select("*")
-    .eq("convention_id", conventionId)
-    .eq("app_uid", targetId)
-    .eq("code", code);
-
-  // Don't report a failed check as a wrong code
-  if (error) {
-    console.error("Failed to check player code:", error);
-    throw new Error("Failed to check player code");
-  }
-
-  const isValid = matches?.length > 0;
-
-  return isValid;
-}
-
-async function getCurrentScore(conventionId, hunterId) {
-  return new Promise(async (resolve) => {
-    const { data } = await supabase
-      .from("players")
-      .select("score")
-      .eq("convention_id", conventionId)
-      .eq("app_uid", hunterId)
-      .single();
-    resolve(data?.score)
-  })
-}
-
-async function incrementScore(conventionId, hunterId, value) {
-  return new Promise(async (resolve) => {
-    const currentScore = await getCurrentScore(conventionId, hunterId);
-    const newScore = currentScore + value;
-    await supabase
-      .from("players")
-      .update({ "score": newScore })
-      .eq("convention_id", conventionId)
-      .eq("app_uid", hunterId);
-    resolve(newScore);
-  })
-
-}
-
 // Postgres error code for a row that a unique index refuses
 const UNIQUE_VIOLATION = "23505";
 
@@ -308,48 +158,4 @@ export async function performCapture(conventionId, hunterId, targetId, code) {
     score,
     targets: await getTargetProfiles(conventionId, hunterId),
   };
-}
-
-/* Remove a captured target from the hunter's list and fill the open slot */
-async function replaceCapturedTarget(conventionId, hunterId, targetId) {
-  const currentTargets = await getHunterTargetIds(conventionId, hunterId);
-  if (!currentTargets.includes(targetId)) return;
-
-  let newTargets = currentTargets.filter((id) => id !== targetId);
-
-  try {
-    newTargets = addNewTargets(newTargets, await loadPossibleTargets(conventionId, hunterId));
-  } catch {
-    // Already logged. The slot stays open, so the hunter can request a new target later
-  }
-
-  await saveTargetIds(conventionId, hunterId, newTargets);
-}
-
-/* Given a hunter, target and a convention, insert a capture pair into the captures table */
-async function insertCapture(conventionId, hunterId, targetId) {
-  const newRow = {
-    // Database fields
-    convention_id: conventionId,
-    hunter_id: hunterId,
-    target_id: targetId,
-    capture_time: new Date().toISOString(),
-    score: CAPTURE_REWARD
-  }
-
-  const { error } = await supabase.from("captures").insert(newRow);
-  return error
-}
-
-/* Get the UIDs of the targets the hunter has captured */
-async function getHunterCaptureIds(conventionId, hunterId) {
-  const { data: captures, error } = await supabase
-    .from("captures")
-    .select("target_id")
-    .eq("convention_id", conventionId)
-    .eq("hunter_id", hunterId);
-
-  throwOnError(error, "Could not load the hunter's captures");
-
-  return captures.map((capture) => capture.target_id);
 }

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Camera } from "lucide-react";
-import { initialsFor } from "../utils/hunterUtils";
-import { getPhotoUrl } from "@/lib/getPhotoUrl";
+import { initialsFor } from "@/lib/format/initialsFor";
+import { getPhotoUrl } from "@/lib/photos/photoUrls";
 
 export function TargetCard({ target, captured, onOpenInfo, onOpenCapture }) {
   const photoUrl = getPhotoUrl(target);

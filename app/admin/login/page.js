@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabaseClient";
-import { LoadingDots } from "@/lib/ui/LoadingDots";
-import { FormField } from "@/lib/ui/FormField";
+import { supabase } from "@/lib/supabase/client";
+import { LoadingDots } from "@/components/ui/LoadingDots";
+import { FormField } from "@/components/ui/FormField";
 
 export default function AdminLoginPage() {
   const router = useRouter();

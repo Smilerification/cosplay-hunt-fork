@@ -2,12 +2,12 @@
 
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { supabase } from "@/lib/supabaseServer";
-import { targetListFromString } from "@/lib/targetList";
-import { getTargetProfiles } from "@/app/actions/target";
-import { readHunterSession } from "@/lib/hunterSession";
-import HunterPage from "./hunterProfile";
-import HunterProfileClosed from "./hunterProfileClosed";
+import { supabase } from "@/lib/supabase/server";
+import { targetListFromString } from "@/lib/data/targetList";
+import { getTargetProfiles } from "@/lib/data/targets";
+import { readHunterSession } from "@/lib/auth/hunterSession";
+import HunterPage from "./components/HunterPage";
+import HunterProfileClosed from "./components/HunterProfileClosed";
 
 export default async function Page({ params }) {
   const { conventionId, playerUid } = await params;

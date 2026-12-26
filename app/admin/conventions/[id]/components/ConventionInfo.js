@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatDateTime } from "@/lib/formatDateTime";
-import Avatar from "@/app/c/[conventionId]/player/[playerUid]/components/ui/Avatar";
+import { formatDateTime } from "@/lib/format/formatDateTime";
+import Avatar from "@/components/ui/Avatar";
 import { X } from "lucide-react";
-import { InputRow } from "@/lib/visual/InputRow";
-import ConfirmationModal from "@/lib/modals/ConfirmationModal";
+import { InputRow } from "@/components/ui/InputRow";
+import ConfirmationModal from "@/components/modals/ConfirmationModal";
 import { removeConventionLogo, updateConvention } from "@/app/actions/convention";
-import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
+import { FormSubmission } from "@/lib/forms/FormSubmission";
 
 export function ConventionInfo({ convention }) {
     const [form, setForm] = useState({

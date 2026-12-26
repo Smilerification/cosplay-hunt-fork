@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabaseServer";
-import { loadConvention } from "@/app/actions/convention";
+import { supabase } from "@/lib/supabase/server";
+import { loadConvention } from "@/lib/data/conventions";
 
 export async function GET(request, { params }) {
     const { conventionId } = await params;

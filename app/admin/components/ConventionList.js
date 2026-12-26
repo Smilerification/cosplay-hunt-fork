@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
-import { formatNumberDate } from "@/lib/formatDateTime";
+import { formatNumberDate } from "@/lib/format/formatDateTime";
 import { removeConvention } from "@/app/actions/convention";
-import ConfirmationModal from "@/lib/modals/ConfirmationModal";
+import ConfirmationModal from "@/components/modals/ConfirmationModal";
 
 export default function ConventionList({ conventions, fetching, onConventionDeleted }) {
     const [conventionToDelete, setConventionToDelete] = useState(null);

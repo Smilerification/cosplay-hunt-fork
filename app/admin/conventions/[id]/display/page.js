@@ -1,7 +1,7 @@
 "use server"
 
-import { loadConvention } from "@/app/actions/convention";
-import ConventionDisplayPage from "./DisplayPage";
+import { loadConvention } from "@/lib/data/conventions";
+import ConventionDisplayPage from "./components/DisplayPage";
 
 export default async function AdminConventionPage({ params }) {
   const { id } = await params;

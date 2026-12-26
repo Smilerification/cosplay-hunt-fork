@@ -1,7 +1,7 @@
 "use client";
 
-import Avatar from "@/app/c/[conventionId]/player/[playerUid]/components/ui/Avatar";
-import { getVersionedPhotoUrl } from "@/lib/getPhotoUrl";
+import Avatar from "@/components/ui/Avatar";
+import { getVersionedPhotoUrl } from "@/lib/photos/photoUrls";
 
 function getPlayerPhotoUrl(player, conventionId) {
     // Without a photo URL, the avatar falls back to the player's initials

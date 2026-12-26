@@ -1,18 +1,18 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { supabase } from "@/lib/supabaseServer";
-import { fillTargetList } from "./target";
-import { landPlayer } from "@/lib/landPlayer";
-import { generateSeededRecoveryCode } from "@/lib/seededGeneration";
-import { approvalStatuses, MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
-import { detectPhotoFormat } from "@/lib/photoFormat";
-import { UserFacingError, toActionFailure } from "@/lib/userFacingError";
-import { getTrimmedString, isNonEmptyFile } from "@/lib/formFields";
-import { logDbError } from "@/lib/logDbError";
-import { requireAdmin } from "@/lib/requireAdmin";
-import { requireHunter } from "@/lib/requireHunter";
-import { deletePhotoFromStorage, loadPlayerFromUid } from "@/lib/playerData";
+import { supabase } from "@/lib/supabase/server";
+import { fillTargetList } from "@/app/actions/target";
+import { landPlayer } from "@/lib/auth/landPlayer";
+import { generateSeededRecoveryCode } from "@/lib/auth/recoveryCode";
+import { requireAdmin } from "@/lib/auth/requireAdmin";
+import { requireHunter } from "@/lib/auth/requireHunter";
+import { approvalStatuses } from "@/lib/constants";
+import { createPlayerPhoto, deletePhotoFromStorage } from "@/lib/data/playerPhotos";
+import { loadPlayerFromUid, updatePlayerRow } from "@/lib/data/players";
+import { logDbError } from "@/lib/errors/dbErrors";
+import { UserFacingError, toActionFailure } from "@/lib/errors/userFacingError";
+import { getTrimmedString, isNonEmptyFile } from "@/lib/forms/formFields";
 
 function parseBooleanField(value) {
     return value === "true" || value === "on" || value === true;
@@ -28,15 +28,6 @@ function readPlayerFields(formData) {
         character: getTrimmedString(formData, "character"),
         series: getTrimmedString(formData, "series"),
     };
-}
-
-// Not async, so that callers can still extend the query, for example with .single()
-function updatePlayerRow(playerUid, updates) {
-    return supabase
-        .from("players")
-        .update(updates)
-        .eq("app_uid", playerUid)
-        .select();
 }
 
 // Save player data
@@ -135,56 +126,6 @@ export async function recoverPlayer(conventionId, recoveryCode) {
     }
 
     return await landPlayer(conventionId, player.app_uid);
-}
-
-async function createPlayerPhoto(playerUid, photo) {
-    try {
-        if (!playerUid || typeof playerUid !== "string") {
-            throw new Error("Player UID is required.");
-        }
-
-        if (!isNonEmptyFile(photo)) {
-            return null;
-        }
-
-        if (photo.size > MAX_PHOTO_BYTES) {
-            throw new UserFacingError(`Your photo exceeds the maximum size (${MAX_PHOTO_MB} MB).`);
-        }
-
-        const arrayBuffer = await photo.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
-
-        const format = detectPhotoFormat(buffer);
-
-        if (!format) {
-            throw new UserFacingError("This photo could not be read. Please try another one.");
-        }
-
-        // Normalize path and MIME type server-side instead of trusting client inputs
-        // Every upload gets its own path, so a replaced photo is never served from cache
-        const photoPath = `${playerUid}-${Date.now()}.${format.extension}`;
-
-        const { data: uploadData, error: uploadError } = await supabase.storage
-            .from("hunter-photos")
-            .upload(photoPath, buffer, {
-                contentType: format.contentType,
-                cacheControl: "3600",
-                upsert: true,
-            });
-
-        if (uploadError) {
-            console.error("❌ [createPlayerPhoto] Photo Upload Failed:", uploadError);
-            throw new UserFacingError("Could not upload photo.");
-        }
-
-        return photoPath;
-    } catch (err) {
-        console.error(
-            "❌ [createPlayerPhoto] Failed:",
-            err
-        );
-        throw err;
-    }
 }
 
 // Update player data

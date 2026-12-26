@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { createConvention } from "@/app/actions/convention";
-import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
-import { FormField } from "@/lib/ui/FormField";
-import { LoadingDots } from "@/lib/ui/LoadingDots";
+import { FormSubmission } from "@/lib/forms/FormSubmission";
+import { FormField } from "@/components/ui/FormField";
+import { LoadingDots } from "@/components/ui/LoadingDots";
 
 export default function ConventionForm({ onConventionCreated }) {
     const [form, setForm] = useState({

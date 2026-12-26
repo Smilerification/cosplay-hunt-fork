@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CircleAlert, CircleCheck, Camera, Check } from "lucide-react";
-import { Eyebrow } from "../ui/Eyebrow";
-import { CodeDigitsInput } from "../../CodeDigitsInput";
-import { Modal } from "@/lib/modals/Modal";
+import { CircleAlert, CircleCheck } from "lucide-react";
+import { CaptureButton } from "@/components/hunters/CaptureButton";
+import { Eyebrow } from "@/components/ui/Eyebrow";
+import { CodeDigitsInput } from "../CodeDigitsInput";
+import { Modal } from "@/components/modals/Modal";
 
 // On phones this modal sits at the top of the screen, so the keyboard doesn't
 // cover the code input, the messages or the Capture button.
@@ -125,43 +126,5 @@ export function CaptureContent({ conventionId, hunter, target, onClose, onCaptur
                 className="mt-5"
             />
         </div>
-    );
-}
-
-export function CaptureButton({
-    captured,
-    onClick,
-    onMouseDown,
-    disabled = false,
-    className = "",
-    label = "Capture",
-    capturedLabel = "Logged",
-}) {
-    const isCaptured = Boolean(captured);
-    const isDisabled = isCaptured || disabled;
-
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            onMouseDown={onMouseDown}
-            disabled={isDisabled}
-            className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 font-body text-[14.5px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-light ${isCaptured
-                    ? "cursor-default border border-sage/40 bg-sage/10 text-sage opacity-90"
-                    : "cursor-pointer bg-flare text-ink hover:bg-flare-dim active:scale-[0.98] focus-visible:ring-flare/50 disabled:cursor-default disabled:opacity-45"
-                } ${className}`}
-        >
-            {isCaptured ? (
-                <>
-                    <Check size={17} strokeWidth={2.25} />
-                    <span>{capturedLabel}</span>
-                </>
-            ) : (
-                <>
-                    <Camera size={17} strokeWidth={2.25} />
-                    <span>{label}</span>
-                </>
-            )}
-        </button>
     );
 }

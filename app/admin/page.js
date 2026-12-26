@@ -1,6 +1,6 @@
 "use server";
 
-import AdminMainPage from "./AdminMainPage";
+import AdminMainPage from "./components/AdminMainPage";
 
 export default async function AdminDashboard({}) {
 

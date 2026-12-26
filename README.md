@@ -53,20 +53,37 @@ convention-scale traffic.
 ## How it's organized
 
 ```
-app/
-  page.js                        Home — list of conventions
-  c/[conventionId]/page.js       Convention page — submission form + card links
-  c/[conventionId]/bingo/[cardId]/page.js   The bingo card itself
-  admin/login/page.js            Admin sign-in
-  admin/page.js                  Admin dashboard — create/list conventions
-  admin/conventions/[id]/page.js Manage one convention's characters, cards, submissions
-lib/
-  supabaseClient.js              Browser Supabase client
-  supabaseServer.js              Server Component Supabase client
-  useAdminSession.js             Hook that gates admin pages behind login
+app/                             Routes, with the components only they use
+  page.js                        Home: the current convention, join and recover
+  actions/                       Server actions, which anyone can call directly
+  admin/                         Admin sign-in and dashboard
+  admin/conventions/[id]/        Manage one convention
+  admin/conventions/[id]/display/   Big-screen display of a convention
+  c/[conventionId]/logo/         Serves the convention logo
+  c/[conventionId]/player/[playerUid]/   A player's own page, and their photo
+components/                      Components shared between routes
+  ui/                            Small building blocks, such as Avatar
+  modals/                        Generic modals
+  hunters/                       Hunter details, for both players and Admins
+hooks/                           Shared React hooks
+lib/                             Code without UI
+  constants.js                   Game rules and limits
+  auth/                          Admin and Hunter sessions, login checks
+  data/                          Database and storage access, server only
+  errors/                        Error logging and errors shown to players
+  format/                        Dates, codes and initials
+  forms/                         Reading and submitting forms
+  photos/                        Photo URLs, formats and resizing
+  supabase/                      Browser and server Supabase clients
 supabase/
   schema.sql                     Tables, RLS policies, storage buckets
 ```
+
+A component that only one route uses goes in the `components` folder of that
+route. Move it to the top-level `components` once another route needs it.
+
+Everything exported from `app/actions` can be called by anyone, so each action
+has to check the login itself. Put helpers without a check in `lib/data`.
 
 ## Notes on the current scope
 

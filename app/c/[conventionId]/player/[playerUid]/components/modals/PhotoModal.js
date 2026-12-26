@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CenteredModal } from "@/lib/modals/CenteredModal";
+import { CenteredModal } from "@/components/modals/CenteredModal";
 import { DeleteHunterPhotoModal } from "./DeleteHunterPhotoModal";
 
 // ---------------------------------------------------------------------------

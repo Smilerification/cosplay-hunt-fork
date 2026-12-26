@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabaseServer";
-import { loadPlayerFromUid } from "@/lib/playerData";
-import { readHunterSession } from "@/lib/hunterSession";
-import { isAdminRequest } from "@/lib/adminSession";
+import { supabase } from "@/lib/supabase/server";
+import { loadPlayerFromUid } from "@/lib/data/players";
+import { readHunterSession } from "@/lib/auth/hunterSession";
+import { isAdminRequest } from "@/lib/auth/adminSession";
 
 export async function GET(request, { params }) {
   // 1. Properly await and extract conventionId and playerUid matching folder structure

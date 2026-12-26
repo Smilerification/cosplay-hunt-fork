@@ -4,11 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createPlayer } from "@/app/actions/player";
 import { MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
-import { Modal } from "@/lib/modals/Modal";
-import { LoadingDots } from "@/lib/ui/LoadingDots";
-import { FormField } from "@/lib/ui/FormField";
-import { FormSubmission } from "@/lib/data_transfer/FormSubmission";
-import { preparePhotoForUpload } from "@/lib/preparePhotoForUpload";
+import { Modal } from "@/components/modals/Modal";
+import { LoadingDots } from "@/components/ui/LoadingDots";
+import { FormField } from "@/components/ui/FormField";
+import { FormSubmission } from "@/lib/forms/FormSubmission";
+import { preparePhotoForUpload } from "@/lib/photos/preparePhotoForUpload";
 
 export default function JoinModal({ convention, onClose }) {
     const router = useRouter();

@@ -1,6 +1,6 @@
 "use client";
 
-import { Modal } from "@/lib/modals/Modal";
+import { Modal } from "@/components/modals/Modal";
 
 // ---------------------------------------------------------------------------
 // No character found — user caught all currently available characters
