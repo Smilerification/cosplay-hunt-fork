@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { createConvention } from "@/app/actions/convention";
-import { MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
 import { FormSubmission } from "@/lib/forms/FormSubmission";
+import { prepareLogoForUpload } from "@/lib/photos/prepareLogoForUpload";
 import { FormField } from "@/components/ui/FormField";
 import { LoadingDots } from "@/components/ui/LoadingDots";
 
@@ -19,6 +19,7 @@ export default function ConventionForm({ onConventionCreated }) {
         logo: null,
     });
     const [saving, setSaving] = useState(false);
+    const [preparingLogo, setPreparingLogo] = useState(false);
     const [error, setError] = useState("");
 
     async function handleCreate(e) {
@@ -47,18 +48,23 @@ export default function ConventionForm({ onConventionCreated }) {
         setForm((prev) => ({ ...prev, [field]: value }));
     }
 
-    function handlePhotoChange(e) {
-        const file = e.target.files?.[0] ?? null;
+    async function handlePhotoChange(e) {
+        const input = e.target;
+        const file = input.files?.[0] ?? null;
         setError("");
+        updateForm("logo", null);
 
-        if (file?.size > MAX_PHOTO_BYTES) {
-            e.target.value = "";
-            updateForm("logo", null);
-            setError(`This logo is too large. The maximum size is ${MAX_PHOTO_MB} MB.`);
-            return;
+        if (!file) return;
+
+        setPreparingLogo(true);
+        try {
+            updateForm("logo", await prepareLogoForUpload(file));
+        } catch (err) {
+            input.value = "";
+            setError(err?.message || "Invalid logo file.");
+        } finally {
+            setPreparingLogo(false);
         }
-
-        updateForm("logo", file);
     }
 
     return (
@@ -124,7 +130,8 @@ export default function ConventionForm({ onConventionCreated }) {
                     <input
                         id="logo"
                         type="file"
-                        accept="image/*"
+                        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                        disabled={preparingLogo}
                         onChange={handlePhotoChange}
                         className="block w-full rounded-lg border border-parchment/10 bg-parchment/5 p-3 text-sm text-parchment/70 file:mr-4 file:rounded-md file:border-0 file:bg-parchment/10 file:px-4 file:py-2 file:text-sm file:text-parchment"
                     />
@@ -132,7 +139,7 @@ export default function ConventionForm({ onConventionCreated }) {
 
                 {error && <p className="text-sm text-flare">{error}</p>}
 
-                <button className="btn-primary" type="submit" disabled={saving}>
+                <button className="btn-primary" type="submit" disabled={saving || preparingLogo}>
                     {saving ? <>Creating<LoadingDots /></> : "Create convention"}
                 </button>
             </form>

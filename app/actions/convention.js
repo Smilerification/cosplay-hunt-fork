@@ -11,6 +11,7 @@ import {
 } from "@/lib/data/conventionLogos";
 import { removePlayers } from "@/lib/data/players";
 import { logDbError } from "@/lib/errors/dbErrors";
+import { toActionFailure } from "@/lib/errors/userFacingError";
 import { zonedDateTimeToUtcIso } from "@/lib/format/convertTime";
 import { getTrimmedString } from "@/lib/forms/formFields";
 
@@ -27,7 +28,7 @@ function readConventionFields(formData) {
   };
 }
 
-// Create convention data
+// Create convention data. Returns { ok: false, error } for expected failures
 export async function createConvention(formData) {
   try {
     await requireAdmin();
@@ -57,11 +58,11 @@ export async function createConvention(formData) {
     }
   } catch (err) {
     console.error(`❌ [createConvention] Aborted with error:`, err.message);
-    throw err;
+    return toActionFailure(err);
   }
 }
 
-// Update convention data
+// Update convention data. Returns { ok: false, error } for expected failures
 export async function updateConvention(conventionId, formData) {
   try {
     await requireAdmin();
@@ -86,7 +87,7 @@ export async function updateConvention(conventionId, formData) {
 
   } catch (err) {
     console.error(`❌ [updateConvention] Error during updateConvention:`, err.message);
-    throw err;
+    return toActionFailure(err);
   }
 }
 

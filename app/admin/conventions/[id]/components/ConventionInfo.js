@@ -9,7 +9,7 @@ import { InputRow } from "@/components/ui/InputRow";
 import ConfirmationModal from "@/components/modals/ConfirmationModal";
 import { removeConventionLogo, updateConvention } from "@/app/actions/convention";
 import { FormSubmission } from "@/lib/forms/FormSubmission";
-import { MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
+import { prepareLogoForUpload } from "@/lib/photos/prepareLogoForUpload";
 
 export function ConventionInfo({ convention }) {
     const [form, setForm] = useState({
@@ -25,6 +25,7 @@ export function ConventionInfo({ convention }) {
 
     const router = useRouter();
     const [saving, setSaving] = useState(false);
+    const [preparingLogo, setPreparingLogo] = useState(false);
     const [logoToDelete, setLogoToDelete] = useState(null);
     const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState("");
@@ -39,18 +40,23 @@ export function ConventionInfo({ convention }) {
         setForm((prev) => ({ ...prev, [field]: value }));
     }
 
-    function handlePhotoChange(e) {
-        const file = e.target.files?.[0] ?? null;
+    async function handlePhotoChange(e) {
+        const input = e.target;
+        const file = input.files?.[0] ?? null;
         setError("");
+        updateForm("logo", null);
 
-        if (file?.size > MAX_PHOTO_BYTES) {
-            e.target.value = "";
-            updateForm("logo", null);
-            setError(`This logo is too large. The maximum size is ${MAX_PHOTO_MB} MB.`);
-            return;
+        if (!file) return;
+
+        setPreparingLogo(true);
+        try {
+            updateForm("logo", await prepareLogoForUpload(file));
+        } catch (err) {
+            input.value = "";
+            setError(err?.message || "Invalid logo file.");
+        } finally {
+            setPreparingLogo(false);
         }
-
-        updateForm("logo", file);
     }
 
     async function handleSubmit(e) {
@@ -88,6 +94,9 @@ export function ConventionInfo({ convention }) {
 
         if (!res.ok) {
             setError(res.error);
+        } else if (form.logo instanceof File) {
+            // Show the new logo right away
+            setLogoVersion((prev) => prev + 1);
         }
     }
 
@@ -144,7 +153,8 @@ export function ConventionInfo({ convention }) {
                                 <input
                                     id="photo"
                                     type="file"
-                                    accept="image/*"
+                                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                    disabled={preparingLogo}
                                     onChange={handlePhotoChange}
                                     className="block w-full rounded-lg border border-parchment/10 bg-parchment/5 p-3 text-sm text-parchment/70 file:mr-4 file:rounded-md file:border-0 file:bg-parchment/10 file:px-4 file:py-2 file:text-sm file:text-parchment"
                                 />
@@ -197,7 +207,7 @@ export function ConventionInfo({ convention }) {
                         Remove all players
                     </button>
 
-                    <button type="submit" className="btn-primary" disabled={saving}>
+                    <button type="submit" className="btn-primary" disabled={saving || preparingLogo}>
                         Submit changes
                     </button>
 
