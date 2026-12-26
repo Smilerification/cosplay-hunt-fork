@@ -10,6 +10,7 @@ import {
 import { getPhotoRoute } from "@/lib/getPhotoUrl";
 import { supabase } from "@/lib/supabaseServer";
 import { requireAdmin } from "@/lib/requireAdmin";
+import { requireHunter } from "@/lib/requireHunter";
 import { stringFromTargetList, targetListFromString } from "@/lib/targetList";
 
 // Load capture data
@@ -55,7 +56,7 @@ async function loadPossibleTargets(conventionId, hunterId) {
 }
 
 /* Get the hunters current target list */
-export async function getHunterTargetIds(conventionId, hunterId) {
+async function getHunterTargetIds(conventionId, hunterId) {
   const { data: hunter, error } = await supabase
     .from("players")
     .select("targets")
@@ -96,6 +97,8 @@ function addNewTargets(targetIds, possibleTargets) {
 /* Fill the open slots in the hunter's target list. Never removes targets, so it needs no cooldown.
    Returns the updated targets and how many were added */
 export async function fillTargetList(conventionId, hunterId) {
+  await requireHunter(hunterId, conventionId);
+
   const [currentTargets, possibleTargets] = await Promise.all([
     getHunterTargetIds(conventionId, hunterId),
     loadPossibleTargets(conventionId, hunterId),
@@ -113,6 +116,8 @@ export async function fillTargetList(conventionId, hunterId) {
 /* Replace the hunter's whole target list, at most once per cooldown.
    Returns { ok: true, targets, lastRefresh }, or { ok: false, error, lastRefresh } during the cooldown */
 export async function refreshTargets(conventionId, hunterId) {
+  await requireHunter(hunterId, conventionId);
+
   const now = Date.now();
   const lastRefresh = new Date(now).toISOString();
   const cooldownStart = new Date(now - REFRESH_COOLDOWN_MILLISECONDS).toISOString();
@@ -178,9 +183,11 @@ async function refreshRefused(conventionId, hunterId) {
 
 /* Returns the player-visible data for the targets of a given hunter */
 export async function getTargetProfiles(conventionId, hunterId) {
+  await requireHunter(hunterId, conventionId);
+
   const targetIds = await getHunterTargetIds(conventionId, hunterId);
   let ret = (
-    await Promise.all(targetIds.map(async (id) => await getTargetInformation(id, conventionId, hunterId)))
+    await Promise.all(targetIds.map((id) => getTargetInformation(id, conventionId)))
   ).filter(Boolean)
   return ret;
 }
@@ -212,10 +219,8 @@ async function fetchPlayerRecord(conventionId, playerId, selectFields = "*") {
 // ----------------------------------------------------
 // PLAYER ACCESS (Public / Shielded)
 // ----------------------------------------------------
-export async function getTargetInformation(targetId, conventionId) {
-  // TODO: validate that (hunterId, targetId) is an active hunter/target pair
-  // for this convention before returning anything — right now any target ID
-  // is resolved unconditionally.
+// Not exported, as it doesn't check whose target this is. Use getTargetProfiles.
+async function getTargetInformation(targetId, conventionId) {
   return fetchPlayerRecord(
     conventionId,
     targetId,
@@ -223,7 +228,7 @@ export async function getTargetInformation(targetId, conventionId) {
   );
 }
 
-export async function checkPlayerCode(conventionId, targetId, code) {
+async function checkPlayerCode(conventionId, targetId, code) {
   const { data: matches, error } = await supabase
     .from("players")
     .select("*")
@@ -271,9 +276,16 @@ async function incrementScore(conventionId, hunterId, value) {
 // Postgres error code for a row that a unique index refuses
 const UNIQUE_VIOLATION = "23505";
 
-/* Log a capture, award its points and replace the target, returning the updated target list.
+/* Check the target's code, log the capture, award its points and replace the target.
+   Returns the updated target list, or { wrongCode: true } if the code doesn't match.
    A repeated capture gives no points and sets alreadyCaptured. */
-export async function performCapture(conventionId, hunterId, targetId) {
+export async function performCapture(conventionId, hunterId, targetId, code) {
+  await requireHunter(hunterId, conventionId);
+
+  if (hunterId === targetId || !(await checkPlayerCode(conventionId, targetId, code))) {
+    return { wrongCode: true };
+  }
+
   // 1. Log the capture. The unique index on captures refuses duplicates, also from a second tab or device
   const insertError = await insertCapture(conventionId, hunterId, targetId);
   const alreadyCaptured = insertError?.code === UNIQUE_VIOLATION;
@@ -315,7 +327,7 @@ async function replaceCapturedTarget(conventionId, hunterId, targetId) {
 }
 
 /* Given a hunter, target and a convention, insert a capture pair into the captures table */
-export async function insertCapture(conventionId, hunterId, targetId) {
+async function insertCapture(conventionId, hunterId, targetId) {
   const newRow = {
     // Database fields
     convention_id: conventionId,

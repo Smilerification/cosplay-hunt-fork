@@ -5,7 +5,6 @@ import { CircleAlert, CircleCheck, Camera, Check } from "lucide-react";
 import { Eyebrow } from "../ui/Eyebrow";
 import { CodeDigitsInput } from "../../CodeDigitsInput";
 import { Modal } from "@/lib/modals/Modal";
-import { checkPlayerCode } from "@/app/actions/target";
 
 // On phones this modal sits at the top of the screen, so the keyboard doesn't
 // cover the code input, the messages or the Capture button.
@@ -59,12 +58,10 @@ export function CaptureContent({ conventionId, hunter, target, onClose, onCaptur
 
         setStatus("checking");
 
-        let correct;
         let result;
         try {
-            correct = await checkPlayerCode(conventionId, target.app_uid, code);
             // Wait until the capture is saved before reporting success
-            if (correct) result = await onCapture(conventionId, hunter.app_uid, target.app_uid);
+            result = await onCapture(conventionId, hunter.app_uid, target.app_uid, code);
         } catch (err) {
             // Keep the code, so the Hunter can submit it again right away
             console.error("[CaptureModal] Capture failed:", err);
@@ -72,11 +69,10 @@ export function CaptureContent({ conventionId, hunter, target, onClose, onCaptur
             return;
         }
 
-        if (correct) {
-            setStatus(result);
-            if (result === "success") setTimeout(onClose, 900);
-        } else {
-            setStatus("wrong");
+        setStatus(result);
+        if (result === "success") {
+            setTimeout(onClose, 900);
+        } else if (result === "wrong") {
             setCode("");
             firstInputRef.current?.focus();
         }

@@ -3,7 +3,7 @@
 import { randomUUID } from "crypto";
 import { supabase } from "@/lib/supabaseServer";
 import { fillTargetList } from "./target";
-import { landPlayer } from "../components/util/landPlayer";
+import { landPlayer } from "@/lib/landPlayer";
 import { generateSeededRecoveryCode } from "@/lib/seededGeneration";
 import { approvalStatuses, MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
 import { detectPhotoFormat } from "@/lib/photoFormat";
@@ -11,6 +11,7 @@ import { UserFacingError, toActionFailure } from "@/lib/userFacingError";
 import { getTrimmedString, isNonEmptyFile } from "@/lib/formFields";
 import { logDbError } from "@/lib/logDbError";
 import { requireAdmin } from "@/lib/requireAdmin";
+import { requireHunter } from "@/lib/requireHunter";
 import { deletePhotoFromStorage, loadPlayerFromUid } from "@/lib/playerData";
 
 function parseBooleanField(value) {
@@ -102,6 +103,9 @@ async function savePlayer(conventionId, formData) {
         throw new UserFacingError("Could not create your player.");
     }
 
+    // Log in before picking targets, as only the player can fill their own list
+    const playerPage = await landPlayer(conventionId, appUid);
+
     try {
         await fillTargetList(conventionId, appUid);
     } catch (err) {
@@ -109,7 +113,28 @@ async function savePlayer(conventionId, formData) {
         console.error("[createPlayer] Could not assign the first targets:", err);
     }
 
-    return await landPlayer(conventionId, appUid);
+    return playerPage;
+}
+
+// Log in with a recovery code
+// Returns the player's page URL, or { ok: false, error } for expected failures
+export async function recoverPlayer(conventionId, recoveryCode) {
+    const { data: player, error } = await supabase
+        .from("players")
+        .select("app_uid")
+        .eq("convention_id", conventionId)
+        .eq("recovery_code", recoveryCode)
+        .maybeSingle();
+
+    if (error) {
+        logDbError("[recoverPlayer] Could not check the recovery code", error);
+        return { ok: false, error: "Something went wrong. Please try again." };
+    }
+    if (!player) {
+        return { ok: false, error: "Invalid recovery code." };
+    }
+
+    return await landPlayer(conventionId, player.app_uid);
 }
 
 async function createPlayerPhoto(playerUid, photo) {
@@ -219,6 +244,8 @@ export async function updatePlayer(playerUid, formData) {
             throw new Error("Player UID is required.");
         }
 
+        await requireHunter(playerUid);
+
         const playerFields = readPlayerFields(formData);
         const { name, invisible, character, series } = playerFields;
         const photo = formData.get("photo");
@@ -304,6 +331,8 @@ export async function updatePlayerRejection(playerUid, message) {
 
 export async function updatePlayerVisibility(playerUid, status) {
     try {
+        await requireHunter(playerUid);
+
         const { data, error } = await updatePlayerRow(playerUid, { invisible: status });
 
         if (error) {
@@ -319,6 +348,8 @@ export async function updatePlayerVisibility(playerUid, status) {
 // Remove player data
 export async function removePlayerPhotoFromUid(playerUid) {
     try {
+        await requireHunter(playerUid);
+
         // 1. Load player record
         const player = await loadPlayerFromUid(playerUid);
         const imagePath = player?.image_url;
@@ -357,22 +388,6 @@ export async function loadPlayers(conventionId) {
     }
 
     return players;
-}
-
-// Load player UID from recovery code
-export async function loadPlayerFromRecovery(recoveryCode) {
-    const { data: player, error } = await supabase
-        .from("players")
-        .select("app_uid")
-        .eq("recovery_code", recoveryCode)
-        .single();
-
-    if (error || !player?.app_uid) {
-        console.error("Supabase Query Error:", error);
-        throw new Error("Invalid recovery code.");
-    }
-
-    return player.app_uid;
 }
 
 export async function loadPlayerLists(conventionId) {
