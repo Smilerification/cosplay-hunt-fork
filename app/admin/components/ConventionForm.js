@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createConvention } from "@/app/actions/convention";
+import { MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
 import { FormSubmission } from "@/lib/forms/FormSubmission";
 import { FormField } from "@/components/ui/FormField";
 import { LoadingDots } from "@/components/ui/LoadingDots";
@@ -47,7 +48,17 @@ export default function ConventionForm({ onConventionCreated }) {
     }
 
     function handlePhotoChange(e) {
-        updateForm("logo", e.target.files?.[0] ?? null);
+        const file = e.target.files?.[0] ?? null;
+        setError("");
+
+        if (file?.size > MAX_PHOTO_BYTES) {
+            e.target.value = "";
+            updateForm("logo", null);
+            setError(`This logo is too large. The maximum size is ${MAX_PHOTO_MB} MB.`);
+            return;
+        }
+
+        updateForm("logo", file);
     }
 
     return (

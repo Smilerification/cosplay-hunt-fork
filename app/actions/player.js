@@ -315,28 +315,24 @@ export async function removePlayerPhotoFromUid(playerUid) {
     }
 }
 
-// Load player data
-export async function loadPlayers(conventionId) {
+// Load all players of a convention, newest first, with only the fields that the
+// admin page shows. Returns null when loading failed.
+export async function loadAdminPlayers(conventionId) {
     await requireAdmin();
 
     const { data: players, error } = await supabase
         .from("players")
-        .select("*")
-        .eq("convention_id", conventionId);
+        .select(
+            `id, convention_id, app_uid, name, contact, code, character, series, description,
+            image_url, invisible, score, approved, reject_reason, recovery_code, created_at`
+        )
+        .eq("convention_id", conventionId)
+        .order("created_at", { ascending: false });
 
     if (error) {
-        console.error("Supabase Query Error:", error);
+        logDbError("[loadAdminPlayers] Could not load players", error);
+        return null;
     }
 
     return players;
-}
-
-export async function loadPlayerLists(conventionId) {
-    await requireAdmin();
-
-    return await Promise.all([
-        supabase.from("players").select("*").eq("convention_id", conventionId).eq("approved", approvalStatuses.PENDING).order("created_at", { ascending: false }),
-        supabase.from("players").select("*").eq("convention_id", conventionId).order("invisible", { ascending: true }).order("created_at", { ascending: false }),
-        supabase.from("players").select("*").eq("convention_id", conventionId).eq("approved", approvalStatuses.APPROVED).order("score", { ascending: false }),
-    ]);
 }

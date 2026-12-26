@@ -1,22 +1,21 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useAdminSession } from "@/hooks/useAdminSession";
 import { usePolling } from "@/hooks/usePolling";
 import { SubmissionList, ApprovalList } from "./PlayerLists";
 import LeaderBoard from "./LeaderBoard";
 import { ConventionInfo } from "./ConventionInfo";
-import { loadPlayerLists } from "@/app/actions/player";
+import { loadAdminPlayers } from "@/app/actions/player";
+import { approvalStatuses } from "@/lib/constants";
 import { Modal } from "@/components/modals/Modal";
 import { TargetInfoContent } from "@/components/hunters/TargetInfoModal";
 
 export default function AdminDashboard({ convention }) {
   const conventionId = convention?.id;
   const { session, loading } = useAdminSession();
-  const [leaderBoard, setLeaderBoard] = useState([]);
-  const [submissions, setSubmissions] = useState([]);
-  const [approval, setApproval] = useState([]);
+  const [players, setPlayers] = useState([]);
   const [tab, setTab] = useState("approval");
   const [selectedTarget, setSelectedTarget] = useState(null);
 
@@ -26,25 +25,30 @@ export default function AdminDashboard({ convention }) {
     }
 
     try {
-      const results = await loadPlayerLists(conventionId);
+      const loadedPlayers = await loadAdminPlayers(conventionId);
 
-      const [appsRes, subsRes, leaderboardRes] = results || [{}, {}, {}];
-
-      const apps = appsRes?.data ?? [];
-      const subs = subsRes?.data ?? [];
-      const leaderboard = leaderboardRes?.data ?? [];
-
-      setLeaderBoard(leaderboard);
-      setSubmissions(subs);
-      setApproval(apps);
+      // Missing when loading failed: keep showing the last data, the next poll tries again
+      if (loadedPlayers) {
+        setPlayers(loadedPlayers);
+      }
     } catch (err) {
       console.error("❌ [AdminDashboard - loadAll] Unexpected error during fetch:", err);
     }
   }, [conventionId, session]);
 
-  // Log polling activity state changes
-  useEffect(() => {
-  }, [session, conventionId]);
+  // All lists show the same players, which are loaded newest first
+  const { approval, submissions, leaderBoard } = useMemo(
+    () => ({
+      approval: players.filter((player) => player.approved === approvalStatuses.PENDING),
+      // Visible players first
+      submissions: [...players].sort((a, b) => Number(a.invisible) - Number(b.invisible)),
+      leaderBoard: players
+        .filter((player) => player.approved === approvalStatuses.APPROVED)
+        // Equal scores in the same order as on the big screen
+        .sort((a, b) => b.score - a.score || a.created_at.localeCompare(b.created_at)),
+    }),
+    [players]
+  );
 
   // Poll loadAll every 5000ms (5s) only when session exists, otherwise pass null to pause
   usePolling(loadAll, session && conventionId ? 5000 : null);

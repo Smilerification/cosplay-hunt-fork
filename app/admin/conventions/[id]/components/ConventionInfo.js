@@ -9,6 +9,7 @@ import { InputRow } from "@/components/ui/InputRow";
 import ConfirmationModal from "@/components/modals/ConfirmationModal";
 import { removeConventionLogo, updateConvention } from "@/app/actions/convention";
 import { FormSubmission } from "@/lib/forms/FormSubmission";
+import { MAX_PHOTO_BYTES, MAX_PHOTO_MB } from "@/lib/constants";
 
 export function ConventionInfo({ convention }) {
     const [form, setForm] = useState({
@@ -40,6 +41,15 @@ export function ConventionInfo({ convention }) {
 
     function handlePhotoChange(e) {
         const file = e.target.files?.[0] ?? null;
+        setError("");
+
+        if (file?.size > MAX_PHOTO_BYTES) {
+            e.target.value = "";
+            updateForm("logo", null);
+            setError(`This logo is too large. The maximum size is ${MAX_PHOTO_MB} MB.`);
+            return;
+        }
+
         updateForm("logo", file);
     }
 
@@ -171,6 +181,11 @@ export function ConventionInfo({ convention }) {
                         </div>
                     </section>
                 </div>
+
+                {/* While deleting the logo, the confirmation modal shows the error */}
+                {error && !logoToDelete && (
+                    <p role="alert" className="text-center text-sm text-flare">{error}</p>
+                )}
 
                 <div className="mt-10 mb-4 border-parchment/10 flex flex-wrap items-center justify-center gap-10">
                     <button

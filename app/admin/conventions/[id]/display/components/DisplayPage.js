@@ -3,24 +3,25 @@
 import { useState, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { useAdminSession } from "@/hooks/useAdminSession";
-import { approvalStatuses, REFRESH_PERIOD } from "@/lib/constants";
+import { REFRESH_PERIOD } from "@/lib/constants";
 import { usePolling } from "@/hooks/usePolling";
-import { loadCaptures } from "@/app/actions/target";
-import { loadPlayers } from "@/app/actions/player";
+import { loadDisplayData } from "@/app/actions/display";
 import { formatCountdownHHMMSS } from "@/lib/format/formatDateTime";
 import LeaderBoard from "../../components/LeaderBoard";
 
 import HowToPlaySection from "./HowToPlaySection";
 import LatestCapturesSection from "./LatestCapturesSection";
 
+const TOP_PLAYERS = 10;
+// The latest captures section has room for exactly three
+const LATEST_CAPTURES = 3;
+
 export default function ConventionDisplayPage({ convention }) {
     const { session, loading } = useAdminSession();
     const conventionId = convention.id;
 
     const [leaderBoard, setLeaderBoard] = useState([]);
-    const [latestCaptures, setCaptures] = useState([]);
-    const [currentTargets, setTargets] = useState([]);
-    const [currentHunters, setHunters] = useState([]);
+    const [latestCaptures, setLatestCaptures] = useState([]);
     const [loadFailed, setLoadFailed] = useState(false);
 
     // Real-time Countdown State
@@ -42,45 +43,24 @@ export default function ConventionDisplayPage({ convention }) {
     const loadAll = useCallback(async () => {
         if (!session || !conventionId) return;
 
-        let players;
-        let captures;
+        let data;
         try {
-            [players, captures] = await Promise.all([
-                loadPlayers(conventionId),
-                loadCaptures(conventionId),
-            ]);
+            data = await loadDisplayData(conventionId, {
+                topPlayers: TOP_PLAYERS,
+                latestCaptures: LATEST_CAPTURES,
+            });
         } catch (err) {
             console.error("[DisplayPage] Could not reach the server:", err);
         }
 
-        // Both are empty lists when there is no data, and missing when loading failed.
-        // Keep showing the last data then, the next poll tries again
-        if (!players || !captures) {
+        // Missing when loading failed. Keep showing the last data then, the next poll tries again
+        if (!data) {
             setLoadFailed(true);
             return;
         }
 
-        const playerMap = new Map(players.map((player) => [player.app_uid, player]));
-        const isApproved = (uid) =>
-            playerMap.get(uid)?.approved === approvalStatuses.APPROVED;
-
-        const leaderboard = players
-            .filter((player) => player.approved === approvalStatuses.APPROVED)
-            .sort((a, b) => b.score - a.score);
-
-        // Only show captures where both the hunter and the target are approved
-        const latestCaptures = captures
-            .filter(
-                (capture) =>
-                    isApproved(capture.hunter_id) && isApproved(capture.target_id)
-            )
-            .sort((a, b) => new Date(b.capture_time) - new Date(a.capture_time))
-            .slice(0, 3);
-
-        setLeaderBoard(leaderboard);
-        setCaptures(latestCaptures);
-        setHunters(latestCaptures.map((capture) => playerMap.get(capture.hunter_id)));
-        setTargets(latestCaptures.map((capture) => playerMap.get(capture.target_id)));
+        setLeaderBoard(data.leaderBoard);
+        setLatestCaptures(data.latestCaptures);
         setLoadFailed(false);
     }, [conventionId, session]);
 
@@ -110,7 +90,7 @@ export default function ConventionDisplayPage({ convention }) {
                     <div className="min-h-0 w-full flex-1 overflow-hidden">
                         <LeaderBoard
                             leaderBoard={leaderBoard}
-                            displayAmount={10}
+                            displayAmount={TOP_PLAYERS}
                             textSize="text-[min(1.35vw,2.4vh)] leading-tight"
                             isDisplay={true}
                         />
@@ -134,8 +114,6 @@ export default function ConventionDisplayPage({ convention }) {
                 {/* Right Column */}
                 <div className="h-full min-h-0 min-w-0 border-l border-parchment/15 pl-[1.6vw]">
                     <LatestCapturesSection
-                        currentHunters={currentHunters}
-                        currentTargets={currentTargets}
                         latestCaptures={latestCaptures}
                         conventionId={conventionId}
                     />

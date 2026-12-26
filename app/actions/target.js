@@ -1,7 +1,6 @@
 "use server";
 
 import { supabase } from "@/lib/supabase/server";
-import { requireAdmin } from "@/lib/auth/requireAdmin";
 import { requireHunter } from "@/lib/auth/requireHunter";
 import {
   CAPTURE_REWARD,
@@ -19,22 +18,6 @@ import {
   saveTargetIds,
 } from "@/lib/data/targets";
 import { throwOnError } from "@/lib/errors/dbErrors";
-
-// Load capture data
-export async function loadCaptures(conventionId) {
-  await requireAdmin();
-
-  const { data: captures, error } = await supabase
-    .from("captures")
-    .select("*")
-    .eq("convention_id", conventionId);
-
-  if (error) {
-    console.error("Supabase Query Error:", error);
-  }
-
-  return captures;
-}
 
 /* Fill the open slots in the hunter's target list. Never removes targets, so it needs no cooldown.
    Returns the updated targets and how many were added */

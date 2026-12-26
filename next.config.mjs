@@ -10,7 +10,7 @@ const nextConfig = {
   },
   experimental: {
     serverActions: {
-      bodySizeLimit: '50mb', // adjust to whatever max photo size you want to allow
+      bodySizeLimit: '6mb', // just above MAX_PHOTO_MB (lib/constants.js), to leave room for the other form fields
     },
   },
   allowedDevOrigins: ['192.168.*.*'],
