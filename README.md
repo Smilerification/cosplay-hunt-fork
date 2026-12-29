@@ -11,6 +11,14 @@ Built with **Next.js (App Router)**, **Supabase** (Postgres, Auth, Storage) and
 **Tailwind CSS**. We host it on **Vercel**, but it can run on any host that
 supports Next.js.
 
+**New to the code?** Set it up with the steps below, and then read the docs:
+
+- [Code tour](docs/code-tour.md): the pages, the main ideas, and one action
+  followed through all its files.
+- [Data and security](docs/data-and-security.md): the database, logins and photos.
+- [Making changes](docs/making-changes.md): where to change what, how to try it
+  out, and how to get it merged.
+
 ## How the game works
 
 - A Hunter has up to 5 targets at a time. A captured target is replaced by a new
@@ -70,6 +78,9 @@ Go to `http://localhost:3000/admin` first, sign in and create a convention.
 The public site at `http://localhost:3000` shows the current or next
 convention, and stays empty without one.
 
+New players need your approval before others can hunt them. To test with more
+players, see [Trying it out](docs/making-changes.md#trying-it-out).
+
 ## 4. Deploy
 
 Every host needs the four environment variables from `.env.example`. Set them
@@ -119,13 +130,15 @@ lib/                             Code without UI
   supabase/                      Browser and server Supabase clients
 supabase/
   schema.sql                     Tables, RLS policies, storage buckets
+docs/                            Explains the code to newcomers
 ```
 
 A component that only one route uses goes in the `components` folder of that
 route. Move it to the top-level `components` once another route needs it.
 
 Everything exported from `app/actions` can be called by anyone, so each action
-has to check the login itself. Put helpers without a check in `lib/data`.
+has to check the login itself. Put helpers without a check in `lib/data`. See
+[Data and security](docs/data-and-security.md#the-most-important-rule).
 
 ## Good to know
 
